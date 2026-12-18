@@ -9,6 +9,8 @@ name: Release
 # Firefox build is submitted to AMO on the "unlisted" channel and the signed
 # .xpi is attached to the release. Without them the step is skipped and only
 # the unsigned zip is published.
+#
+# The Chrome Web Store upload is optional too; see scripts/cws-upload.sh.
 on:
   push:
     tags: ["v*.*.*"]
@@ -154,3 +156,16 @@ jobs:
             gh release create "$TAG" "${files[@]}" \
               --title "Bumbo $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
           fi
+
+      # Last, so a store problem cannot stop the GitHub release. Skipped with
+      # a notice unless all five CWS_* values are configured. Uploads a draft;
+      # it is only submitted for review when the variable CWS_PUBLISH is true.
+      - name: Upload to the Chrome Web Store
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          CWS_PUBLISH: ${{ vars.CWS_PUBLISH }}
+        run: scripts/cws-upload.sh "dist/release/bumbo-chromium-$VERSION.zip"

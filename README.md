@@ -107,6 +107,40 @@ Things to know before the first signed release:
   never run. The options used are those listed by `web-ext sign --help`
   (web-ext 10.10).
 
+#### Chrome Web Store upload (optional)
+
+The last step of the release workflow runs `scripts/cws-upload.sh`, which
+uploads `bumbo-chromium-<version>.zip` with the Chrome Web Store API V2
+([Use the Chrome Web Store API](https://developer.chrome.com/docs/webstore/using-api),
+[V2 announcement](https://developer.chrome.com/blog/cws-api-v2)). It is
+skipped with a notice unless all of these are configured:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` | OAuth client in a Google Cloud project with the Chrome Web Store API enabled |
+| Secret | `CWS_REFRESH_TOKEN` | Refresh token for the publisher account, with scope `https://www.googleapis.com/auth/chromewebstore` |
+| Variable | `CWS_PUBLISHER_ID` | Publisher ID from the Developer Dashboard |
+| Variable | `CWS_EXTENSION_ID` | The item's ID |
+| Variable | `CWS_PUBLISH` (optional) | `true` to also submit the upload for review |
+
+Things to know:
+
+- **Draft by default.** The package is uploaded and nothing else. It reaches
+  users only after it is submitted for review, in the dashboard or by setting
+  `CWS_PUBLISH` to `true`.
+- **The item must already exist.** The API cannot create items; upload the
+  first version by hand in the Developer Dashboard.
+- **The version must increase.** The store rejects a version it already has,
+  so re-running the workflow for the same tag fails at this step. It runs
+  after the GitHub release is published, so the release itself is unaffected.
+- **Untested against Google.** No store credentials were available. The
+  script is tested against a local stand-in server
+  (`tests/unit/cws-upload.test.ts`), which checks its request sequence and
+  error handling, not that the real API accepts them. The endpoint paths come
+  from the pages linked above; the `fetchStatus` response field
+  (`lastAsyncUploadState`) and the state names are from memory of the API
+  reference and were not re-checked.
+
 ### Load the unpacked extension
 
 1. Run `npm run build`.
@@ -176,6 +210,7 @@ scripts/
   manifest.ts          manifest built from sites.ts
   serve.ts             static server for the demo
   package.sh           zips the built extensions into dist/release
+  cws-upload.sh        uploads the Chromium zip to the Chrome Web Store
   make-icons.ts        renders the PNG icons from the in-code artwork
 tests/unit/            sequencer policy, manifest, site config, attack data
 tests/e2e/             Playwright: demo page and the loaded extension
@@ -289,7 +324,7 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | --- | --- |
 | `npm run typecheck` (strict TypeScript) | Pass |
 | `npm run build` (extension and demo) | Pass |
-| Unit tests (12): Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 12 pass |
+| Unit tests (18): the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 18 pass |
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
 | Browser tests on the demo (11): closed state; each attack is distinct and goes through scared, hit, dizzy, sorry; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid clicks; keyboard and focus; 25 open/close cycles including mid-attack with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets and no overflow; no extra requests | 11 pass |
 | Browser tests on the loaded extension (11): seven mocked hostnames; survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own; disclaimer present | 11 pass |
