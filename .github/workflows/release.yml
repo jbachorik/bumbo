@@ -3,6 +3,12 @@ name: Release
 # Push a tag like v0.1.0 (matching "version" in package.json) to publish a
 # GitHub release with the zipped extensions. It can also be started by hand
 # for an existing tag.
+#
+# Firefox signing is optional. When the repository secrets AMO_JWT_ISSUER and
+# AMO_JWT_SECRET are set (API credentials from addons.mozilla.org), the
+# Firefox build is submitted to AMO on the "unlisted" channel and the signed
+# .xpi is attached to the release. Without them the step is skipped and only
+# the unsigned zip is published.
 on:
   push:
     tags: ["v*.*.*"]
@@ -24,7 +30,7 @@ jobs:
   release:
     name: Build, test, zip and publish
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     permissions:
       contents: write # create the release and upload its assets
     env:
@@ -70,22 +76,81 @@ jobs:
       - name: Lint the Firefox archive
         run: npx --yes addons-linter@10 "dist/release/bumbo-firefox-$VERSION.zip"
 
+      # Decides whether to sign. The secret is exposed to this step only to
+      # test that it is set; its value is not printed.
+      - name: Check whether to sign on AMO
+        id: amo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          signed="bumbo-firefox-$VERSION-signed.xpi"
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::notice::AMO_JWT_ISSUER / AMO_JWT_SECRET are not set; skipping Firefox signing."
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+          elif gh release download "$TAG" --pattern "$signed" --dir dist/release 2>/dev/null; then
+            # AMO refuses a version number it has already seen, so a re-run
+            # for the same tag reuses the file signed the first time.
+            echo "::notice::$signed is already attached to release $TAG; reusing it."
+            echo "mode=reuse" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=sign" >> "$GITHUB_OUTPUT"
+          fi
+
+      # AMO asks for readable source when the submitted code is bundled or
+      # minified, which content.js is. The archive is the tagged commit.
+      - name: Sign the Firefox build on AMO (unlisted)
+        if: steps.amo.outputs.mode == 'sign'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          git archive --format=zip --prefix="bumbo-$VERSION/" -o "$RUNNER_TEMP/bumbo-source-$VERSION.zip" HEAD
+          npx --yes web-ext@10 sign \
+            --source-dir dist/firefox \
+            --artifacts-dir "$RUNNER_TEMP/amo" \
+            --channel unlisted \
+            --upload-source-code "$RUNNER_TEMP/bumbo-source-$VERSION.zip" \
+            --approval-timeout 1200000 \
+            --no-input
+          shopt -s nullglob
+          xpis=("$RUNNER_TEMP"/amo/*.xpi)
+          if [ "${#xpis[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one signed .xpi from AMO, found ${#xpis[@]}."
+            exit 1
+          fi
+          mv "${xpis[0]}" "dist/release/${{ steps.amo.outputs.signed }}"
+
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ steps.amo.outputs.signed }}
         run: |
-          cat > notes.md <<NOTES
-          Bumbo $VERSION.
-
-          - \`bumbo-chromium-$VERSION.zip\`: unzip, then load the folder from \`chrome://extensions\` (Developer mode, "Load unpacked").
-          - \`bumbo-firefox-$VERSION.zip\`: load from \`about:debugging#/runtime/this-firefox\` ("Load Temporary Add-on"). Not signed.
-          - \`SHA256SUMS\`: checksums of both archives.
-
-          Independent parody product; not affiliated with any AI provider.
-          NOTES
+          cd dist/release
+          files=(bumbo-chromium-"$VERSION".zip bumbo-firefox-"$VERSION".zip)
+          {
+            echo "Bumbo $VERSION."
+            echo
+            echo "- \`bumbo-chromium-$VERSION.zip\`: unzip, then load the folder from \`chrome://extensions\` (Developer mode, \"Load unpacked\")."
+            if [ -f "$SIGNED" ]; then
+              files+=("$SIGNED")
+              echo "- \`$SIGNED\`: signed by addons.mozilla.org (unlisted). Open it in Firefox to install."
+              echo "- \`bumbo-firefox-$VERSION.zip\`: the unsigned build the signed file was made from."
+            else
+              echo "- \`bumbo-firefox-$VERSION.zip\`: unsigned. Load from \`about:debugging#/runtime/this-firefox\` (\"Load Temporary Add-on\")."
+            fi
+            echo "- \`SHA256SUMS\`: checksums of the files above."
+            echo
+            echo "Independent parody product; not affiliated with any AI provider."
+          } > "$RUNNER_TEMP/notes.md"
+          sha256sum "${files[@]}" > SHA256SUMS
+          files+=(SHA256SUMS)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/release/*.zip dist/release/SHA256SUMS --clobber
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$TAG" dist/release/*.zip dist/release/SHA256SUMS \
-              --title "Bumbo $VERSION" --notes-file notes.md --verify-tag
+            gh release create "$TAG" "${files[@]}" \
+              --title "Bumbo $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
           fi

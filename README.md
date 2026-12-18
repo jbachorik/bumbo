@@ -76,8 +76,36 @@ npm version patch          # bumps package.json and creates the tag
 git push --follow-tags
 ```
 
-The Firefox archive is unsigned. Permanent installation in release Firefox
-needs signing through addons.mozilla.org, which this workflow does not do.
+#### Firefox signing (optional)
+
+Release Firefox only installs add-ons signed by addons.mozilla.org (AMO). The
+release workflow signs the Firefox build when two repository secrets exist:
+
+| Secret | Value |
+| --- | --- |
+| `AMO_JWT_ISSUER` | "JWT issuer" from <https://addons.mozilla.org/developers/addon/api/key/> |
+| `AMO_JWT_SECRET` | "JWT secret" from the same page |
+
+With both set, the workflow runs `web-ext sign --channel unlisted` on
+`dist/firefox`, uploads the tagged commit as the readable source (AMO asks for
+it because `content.js` is bundled and minified), waits up to 20 minutes for
+AMO, and attaches `bumbo-firefox-<version>-signed.xpi` to the release. Without
+them the step is skipped with a notice and only the unsigned zip is published.
+
+Things to know before the first signed release:
+
+- **It submits to Mozilla.** The first run registers the add-on ID
+  (`FIREFOX_ADDON_ID` in `scripts/manifest.ts`) to the AMO account that owns
+  the credentials. That cannot be undone or renamed.
+- **Unlisted only.** The signed file is for self-distribution; nothing appears
+  on the public AMO site. A public listing needs listing metadata and human
+  review and is not automated here.
+- **One submission per version.** AMO refuses a version number it has already
+  seen. Re-running the workflow for the same tag reuses the signed file
+  already attached to the release instead of submitting again.
+- **Untested.** No AMO credentials were available, so the signing step has
+  never run. The options used are those listed by `web-ext sign --help`
+  (web-ext 10.10).
 
 ### Load the unpacked extension
 
