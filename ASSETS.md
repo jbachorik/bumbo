@@ -32,4 +32,9 @@ There are no runtime dependencies: nothing third-party ships in
 | [playwright](https://github.com/microsoft/playwright) | 1.63.0 | Browser tests, icon rendering | Apache-2.0 |
 | [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped) | 22.x | Node typings | MIT |
 
+Fetched on demand with `npx`, not installed by `npm ci`:
+[addons-linter](https://github.com/mozilla/addons-linter) (MPL-2.0), used by
+`npm run lint:firefox`, and [web-ext](https://github.com/mozilla/web-ext)
+(MPL-2.0), used by the release workflow to sign the Firefox build.
+
 Licence identifiers are the `license` fields of the installed packages.

@@ -213,7 +213,11 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
   font-weight: 900;
   font-size: 14px;
   position: relative;
+  container-type: inline-size;
 }
+/* Sized from the button's own width, so the longest label ("Uppercut") fits
+   whatever font the system falls back to. 14px is the cap on wide buttons. */
+.attack .label { font-size: min(14px, 15cqw); white-space: nowrap; }
 .attack:hover { background: #ffe27a; }
 .attack:active, .attack.pressed { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .attack .icon { width: 30px; height: 30px; }

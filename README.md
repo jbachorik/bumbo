@@ -20,6 +20,18 @@ never reads or changes what an assistant says.
 
 ## Build and run
 
+Quick start, on macOS, Linux or WSL:
+
+```sh
+./quickstart.sh            # install, build, print load instructions, serve the demo
+./quickstart.sh --no-demo  # install and build only
+```
+
+It checks the Node.js version, installs dependencies if they are missing or
+older than the lockfile (without downloading a test browser), builds, and
+prints where the two extension builds are and how to load them. The same
+steps by hand:
+
 Requires Node.js 22.18 or newer (the scripts and tests are TypeScript run by
 Node's built-in type stripping) and npm.
 
@@ -35,6 +47,117 @@ npm test             # typecheck + unit tests + browser tests
 the same network can open the demo in its browser. Set `PORT` to change the
 port. The browser tests need Playwright's Chromium (`npx playwright install
 chromium` if it is not already present).
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+typecheck, unit tests, the Firefox manifest lint, the quick start script, and
+the browser tests in Playwright's Chromium. A green run uploads
+the zipped extensions as the `bumbo-dist` artifact. The browser
+tests never contact the real AI sites, in CI or locally.
+
+### Packaging and releases
+
+```sh
+npm run package   # build, then write dist/release/
+```
+
+This writes `bumbo-chromium-<version>.zip`, `bumbo-firefox-<version>.zip` and
+`SHA256SUMS`. Each archive has `manifest.json` at its root. Needs the `zip`
+command.
+
+`.github/workflows/release.yml` publishes a GitHub release with those three
+files when a tag `v<version>` is pushed. The tag must equal `version` in
+`package.json`, or the run fails before building. It runs the same checks as
+CI first.
+
+```sh
+npm version patch          # bumps package.json and creates the tag
+git push --follow-tags
+```
+
+#### Firefox signing (optional)
+
+Release Firefox only installs add-ons signed by addons.mozilla.org (AMO). The
+release workflow signs the Firefox build when two repository secrets exist:
+
+| Secret | Value |
+| --- | --- |
+| `AMO_JWT_ISSUER` | "JWT issuer" from <https://addons.mozilla.org/developers/addon/api/key/> |
+| `AMO_JWT_SECRET` | "JWT secret" from the same page |
+
+Without them the step is skipped with a notice and only the unsigned zip is
+published. With both set, the repository variable `AMO_CHANNEL` picks what
+happens:
+
+| `AMO_CHANNEL` | What the workflow does | Result |
+| --- | --- | --- |
+| unset or `unlisted` | `web-ext sign --channel unlisted`, waits up to 20 minutes | `bumbo-firefox-<version>-signed.xpi` attached to the release, for self-distribution. Nothing appears on the public AMO site. |
+| `listed` | `web-ext sign --channel listed --amo-metadata src/extension/amo-metadata.json --approval-timeout 0`, after the GitHub release is published | The version is submitted for the public AMO listing and the step returns. Users get it from AMO once review passes. No signed file is attached to the release. |
+
+Any other value fails the run before anything is submitted. Both channels
+upload the tagged commit as readable source, because `content.js` is bundled
+and minified.
+
+`src/extension/amo-metadata.json` holds the listing data sent with a listed
+submission: summary, category (`games-entertainment`), licence (`MIT`) and
+build notes for reviewers. web-ext requires this file for the first listed
+version
+([web-ext command reference](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/)).
+Review it before the first listed release.
+
+Things to know before the first signed release:
+
+- **It submits to Mozilla.** The first run registers the add-on ID
+  (`FIREFOX_ADDON_ID` in `scripts/manifest.ts`) to the AMO account that owns
+  the credentials. That cannot be undone or renamed.
+- **Listed means public.** A listed submission goes to Mozilla's review and,
+  once approved, is installable by anyone from addons.mozilla.org.
+- **One submission per version.** AMO refuses a version number it has already
+  seen. On the unlisted channel a re-run for the same tag reuses the signed
+  file already attached to the release. On the listed channel there is no such
+  file, so a re-run fails at the AMO step; the GitHub release is already
+  published by then and the Chrome Web Store step still runs.
+- **Untested.** No AMO credentials were available, so neither channel has ever
+  run. The options used are those listed by `web-ext sign --help` (web-ext
+  10.10), and web-ext's source confirms that an approval timeout of 0 skips
+  the wait. The metadata field names and the `games-entertainment` and `MIT`
+  values follow the AMO add-on API as used in public examples; they were not
+  checked against a live submission.
+
+#### Chrome Web Store upload (optional)
+
+The last step of the release workflow runs `scripts/cws-upload.sh`, which
+uploads `bumbo-chromium-<version>.zip` with the Chrome Web Store API V2
+([Use the Chrome Web Store API](https://developer.chrome.com/docs/webstore/using-api),
+[V2 announcement](https://developer.chrome.com/blog/cws-api-v2)). It is
+skipped with a notice unless all of these are configured:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` | OAuth client in a Google Cloud project with the Chrome Web Store API enabled |
+| Secret | `CWS_REFRESH_TOKEN` | Refresh token for the publisher account, with scope `https://www.googleapis.com/auth/chromewebstore` |
+| Variable | `CWS_PUBLISHER_ID` | Publisher ID from the Developer Dashboard |
+| Variable | `CWS_EXTENSION_ID` | The item's ID |
+| Variable | `CWS_PUBLISH` (optional) | `true` to also submit the upload for review |
+
+Things to know:
+
+- **Draft by default.** The package is uploaded and nothing else. It reaches
+  users only after it is submitted for review, in the dashboard or by setting
+  `CWS_PUBLISH` to `true`.
+- **The item must already exist.** The API cannot create items; upload the
+  first version by hand in the Developer Dashboard.
+- **The version must increase.** The store rejects a version it already has,
+  so re-running the workflow for the same tag fails at this step. It runs
+  after the GitHub release is published, so the release itself is unaffected.
+- **Untested against Google.** No store credentials were available. The
+  script is tested against a local stand-in server
+  (`tests/unit/cws-upload.test.ts`), which checks its request sequence and
+  error handling, not that the real API accepts them. The endpoint paths come
+  from the pages linked above; the `fetchStatus` response field
+  (`lastAsyncUploadState`) and the state names are from memory of the API
+  reference and were not re-checked.
 
 ### Load the unpacked extension
 
@@ -97,11 +220,16 @@ src/extension/
   sites.ts             supported-site configuration (single source of truth)
   content.ts           content script: mounts the companion, re-attaches it
   info.template.html   info/settings screen with the disclaimer
+  amo-metadata.json    listing data for a listed AMO submission (not shipped)
 src/demo/              mock chat page that mounts the same companion
+.github/workflows/     ci.yml (checks on every PR), release.yml (zips on a version tag)
+quickstart.sh          install + build + serve the demo, in one command
 scripts/
   build.ts             esbuild bundling; generates manifest.json and info.html
   manifest.ts          manifest built from sites.ts
   serve.ts             static server for the demo
+  package.sh           zips the built extensions into dist/release
+  cws-upload.sh        uploads the Chromium zip to the Chrome Web Store
   make-icons.ts        renders the PNG icons from the in-code artwork
 tests/unit/            sequencer policy, manifest, site config, attack data
 tests/e2e/             Playwright: demo page and the loaded extension
@@ -215,7 +343,7 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | --- | --- |
 | `npm run typecheck` (strict TypeScript) | Pass |
 | `npm run build` (extension and demo) | Pass |
-| Unit tests (12): Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 12 pass |
+| Unit tests (18): the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 18 pass |
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
 | Browser tests on the demo (11): closed state; each attack is distinct and goes through scared, hit, dizzy, sorry; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid clicks; keyboard and focus; 25 open/close cycles including mid-attack with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets and no overflow; no extra requests | 11 pass |
 | Browser tests on the loaded extension (11): seven mocked hostnames; survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own; disclaimer present | 11 pass |

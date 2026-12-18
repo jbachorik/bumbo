@@ -244,6 +244,25 @@ for (const vp of [
       assert.ok(b.l >= 0 && b.t >= 0 && b.r <= vp.width && b.b <= vp.height, `inside viewport: ${JSON.stringify(b)}`);
     }
     for (const l of boxes.labels) assert.ok(l.l >= l.parent.l && l.r <= l.parent.r, "label fits its button");
+    // The system font differs between machines, so the labels must also fit
+    // in wider faces than the one this machine happens to resolve to.
+    for (const family of ["DejaVu Sans", "Liberation Sans", "serif", "monospace"]) {
+      const overflow = await page.evaluate((font) => {
+        const root = document.getElementById("bumbo-companion")!.shadowRoot!;
+        const sheet = root.adoptedStyleSheets[0]!;
+        const index = sheet.insertRule(`.root, .root * { font-family: "${font}", ${font} !important; }`, sheet.cssRules.length);
+        const bad = [...root.querySelectorAll(".attack")]
+          .map((btn) => {
+            const b = btn.getBoundingClientRect();
+            const l = btn.querySelector(".label")!.getBoundingClientRect();
+            return { label: btn.textContent, over: Math.max(b.left - l.left, l.right - b.right) };
+          })
+          .filter((x) => x.over > 0);
+        sheet.deleteRule(index);
+        return bad;
+      }, family);
+      assert.deepEqual(overflow, [], `labels fit their buttons in ${family}`);
+    }
     assert.ok(boxes.scrollW <= vp.width, "no horizontal overflow");
     assert.ok(boxes.stage.l >= 0 && boxes.stage.r <= vp.width, "stage fits the width");
     for (const id of ATTACK_IDS) {

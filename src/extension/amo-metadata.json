@@ -1,0 +1,12 @@
+{
+  "summary": {
+    "en-US": "A cartoon bot to comically clobber when an AI chat annoys you. Independent parody; not affiliated with any AI provider."
+  },
+  "categories": {
+    "firefox": ["games-entertainment"]
+  },
+  "version": {
+    "license": "MIT",
+    "approval_notes": "content.js is bundled and minified with esbuild from the TypeScript in src/. The attached source archive is the tagged commit. To reproduce: Node.js 22.18 or newer, then `npm ci` and `npm run build`; the output is dist/firefox. The extension has no background script, uses no extension APIs, makes no network requests and stores nothing."
+  }
+}
