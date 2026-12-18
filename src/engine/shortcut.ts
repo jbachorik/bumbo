@@ -38,7 +38,7 @@ export const STORED_OFF = "off";
  * How long after the shortcut a 1-4 key still picks an attack, before a
  * random one plays. Long enough to let go of the modifiers and reach a number key.
  */
-export const ARM_MS = 750;
+export const ARM_MS = 1200;
 
 type Keys = Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 

@@ -15,7 +15,7 @@
  *  - Escape removes everything at once.
  *  - The keyboard shortcut (Ctrl+' by default, see shortcut.ts) does the same
  *    without moving focus out of the page: it fans the menu out, and a 1-4
- *    key pressed within 750 ms picks the attack instead of being
+ *    key pressed within 1.2 s picks the attack instead of being
  *    typed. With no key, a random attack plays; any other key cancels.
  *
  * Lifecycle guarantees:
