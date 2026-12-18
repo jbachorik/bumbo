@@ -1,0 +1,15 @@
+:root { color-scheme: light; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #161b2e; background: #fff7e6; }
+main { width: 340px; max-width: 100%; padding: 16px; box-sizing: border-box; margin: 0 auto; }
+header { display: flex; gap: 12px; align-items: center; }
+h1 { margin: 0; font-size: 22px; }
+.tag { margin: 2px 0 0; }
+h2 { font-size: 14px; margin: 16px 0 4px; }
+p, ol, ul { margin: 4px 0; }
+ol, ul { padding-left: 20px; }
+.disclaimer { margin-top: 14px; padding: 10px 12px; background: #fff; border: 2px solid #161b2e; border-radius: 12px; }
+.disclaimer h2 { margin-top: 0; }
+kbd { font: inherit; font-weight: 700; padding: 0 5px; border: 1.5px solid #161b2e; border-radius: 5px; background: #fff; }
+.sites code { font-size: 12px; color: #4a5170; }
+footer { margin-top: 16px; font-size: 12px; color: #4a5170; }
+.nw { white-space: nowrap; }
