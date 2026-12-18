@@ -106,6 +106,18 @@ test("each attack plays a distinct animation on a transparent, click-through lay
   for (const id of ATTACK_IDS) {
     await openMenu(page);
     await page.locator(`.item[data-attack="${id}"]`).click();
+    const menu = await page.evaluate(() => {
+      const root = document.getElementById("bumbo-companion")!.shadowRoot!;
+      return {
+        open: root.querySelector(".dock")!.getAttribute("data-open"),
+        items: [...root.querySelectorAll(".item")].map((el) => {
+          const cs = getComputedStyle(el);
+          return `${cs.visibility}/${cs.opacity}`;
+        }),
+        transitions: root.querySelector(".menu")!.getAnimations({ subtree: true }).length,
+      };
+    });
+    assert.deepEqual(menu, { open: "false", items: ["hidden/0", "hidden/0", "hidden/0", "hidden/0"], transitions: 0 }, `${id}: the menu is gone the moment the attack starts`);
     await page.locator(`.stage[data-attack="${id}"]`).waitFor();
     const layer = await page.evaluate(() => {
       const el = document.getElementById("bumbo-companion")!.shadowRoot!.querySelector(".layer")!;
@@ -177,6 +189,7 @@ test("uppercut leaves the top of the screen and the kick tumbles past the edge, 
   await waitIdle(page);
   let r = (await page.locator(".actor").boundingBox())!;
   assert.ok(r.x > 0 && r.x + r.width < 1280 && r.y > 0, "back on screen after the uppercut");
+  await openMenu(page); // the menu folded when the uppercut started
   await page.locator('.item[data-attack="kick"]').click();
   await offscreen("side");
   await waitIdle(page);
@@ -188,9 +201,16 @@ test("uppercut leaves the top of the screen and the kick tumbles past the edge, 
 
 test("rapid repeated input chains hits, never piles up, and the character leaves once input stops", async () => {
   const { page, errors, done } = await open();
-  await openMenu(page);
-  for (let i = 0; i < 40; i++) {
+  // Mouse: reopen and pick, as fast as the menu allows.
+  for (let i = 0; i < 12; i++) {
+    await page.locator(".launcher").click({ delay: 0 });
     await page.locator(`.item[data-attack="${ATTACK_IDS[i % 4]}"]`).click({ delay: 0 });
+    assert.ok((await attackAnimationCount(page)) <= 4, "at most one attack's animations are alive");
+  }
+  // Keyboard: focus stays on the launcher, so 1-4 can be mashed.
+  assert.equal(await activeLabel(page), "Bumbo: beat a cartoon bot");
+  for (let i = 0; i < 28; i++) {
+    await page.keyboard.press(String((i % 4) + 1));
     assert.ok((await attackAnimationCount(page)) <= 4, "at most one attack's animations are alive");
   }
   assert.match((await page.locator(".combo").textContent()) ?? "", /×\d+ combo/);
@@ -294,7 +314,7 @@ test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no
   const t0 = Date.now();
   await page.locator(".stage").waitFor();
   const waited = Date.now() - t0;
-  assert.ok(waited >= 400 && waited < 1500, `random attack after about 500 ms, took ${waited} ms`);
+  assert.ok(waited >= 650 && waited < 1800, `random attack after about 750 ms, took ${waited} ms`);
   assert.ok(["punch", "kick", "slap", "uppercut"].includes((await page.locator(".stage").getAttribute("data-attack")) ?? ""));
   await page.keyboard.press("1");
   assert.equal(await input.inputValue(), "hi41", "after the random pick, digits are typed again");
@@ -303,7 +323,7 @@ test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no
   // Shortcut, then any other key: cancelled, typed, and no attack later.
   await page.keyboard.press("Control+Quote");
   await page.keyboard.press("x");
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(1100);
   assert.equal(await input.inputValue(), "hi41x");
   assert.equal(await page.locator(".layer").count(), 0, "no random attack after a cancel");
   await page.keyboard.press("Escape");
@@ -312,12 +332,12 @@ test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no
   // Shortcut, then Escape: nothing at all.
   await page.keyboard.press("Control+Quote");
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(1100);
   assert.deepEqual(await companionCensus(page), IDLE);
 
   // Cmd+' is not the shortcut.
   await page.keyboard.press("Meta+Quote");
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(1100);
   assert.deepEqual(await companionCensus(page), IDLE);
   await done();
 });
@@ -412,9 +432,11 @@ for (const vp of [
       assert.ok(b.width >= 43.5 && b.height >= 43.5, `${id} tap target: ${JSON.stringify(b)}`);
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${id} inside viewport: ${JSON.stringify(b)}`);
     }
-    for (const id of ATTACK_IDS) {
+    for (const [i, id] of ATTACK_IDS.entries()) {
+      if (i > 0) await page.locator(".launcher").tap(); // each pick folds the menu
       await page.locator(`.item[data-attack="${id}"]`).tap();
       await page.locator(`.stage[data-attack="${id}"]`).waitFor();
+      assert.equal(await page.locator(".dock").getAttribute("data-open"), "false");
     }
     const fit = await page.evaluate(() => {
       const r = document.getElementById("bumbo-companion")!.shadowRoot!.querySelector(".stage")!.getBoundingClientRect();
@@ -435,8 +457,10 @@ for (const vp of [
 
 test("demo makes no network requests beyond its own two files", async () => {
   const { page, requests, done } = await open();
-  await openMenu(page);
-  for (const id of ATTACK_IDS) await page.locator(`.item[data-attack="${id}"]`).click();
+  for (const id of ATTACK_IDS) {
+    await openMenu(page);
+    await page.locator(`.item[data-attack="${id}"]`).click();
+  }
   await waitGone(page);
   assert.deepEqual(requests.map((r) => new URL(r).pathname).sort(), ["/", "/demo.js"]);
   await done();

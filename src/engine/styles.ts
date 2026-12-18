@@ -89,12 +89,12 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
   background: #ffe27a;
   transition-delay: 0s;
 }
-.dock[data-open="true"] .item:active,
-.dock[data-open="true"] .item.pressed {
+.dock[data-open="true"] .item:active {
   transform: translate(var(--x), calc(var(--y) + 2px));
   box-shadow: 0 1px 0 var(--ink);
   transition-delay: 0s;
 }
+.dock[data-snap] .item, .dock[data-snap] .tip { transition: none; }
 .item svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .tip {
   position: absolute;

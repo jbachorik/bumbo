@@ -6,14 +6,16 @@
  * Behaviour:
  *  - Clicking the launcher fans the four attack icons out around it. Clicking
  *    it again, clicking anywhere else on the page, or Escape folds them back.
- *  - Picking an attack shows the character over the page on a transparent,
- *    click-through layer. The page stays fully usable meanwhile.
+ *  - Picking an attack folds the menu at once (no transition) and shows the
+ *    character over the page on a transparent, click-through layer. The page
+ *    stays fully usable meanwhile. Another attack: open the menu again, or
+ *    press 1-4 while focus is still on the launcher.
  *  - When the last attack has played out, the character lingers briefly,
- *    fades and is removed, and the menu folds back. Nothing needs closing.
+ *    fades and is removed. Nothing needs closing.
  *  - Escape removes everything at once.
  *  - The keyboard shortcut (Ctrl+' by default, see shortcut.ts) does the same
  *    without moving focus out of the page: it fans the menu out, and a 1-4
- *    key pressed within half a second picks the attack instead of being
+ *    key pressed within 750 ms picks the attack instead of being
  *    typed. With no key, a random attack plays; any other key cancels.
  *
  * Lifecycle guarantees:
@@ -168,7 +170,7 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
       // No choice made in time: surprise attack.
       const pick = ATTACKS[Math.floor(Math.random() * ATTACKS.length)];
       disarm();
-      if (pick) press(pick);
+      if (pick) strike(pick);
     }, ARM_MS);
   }
 
@@ -180,9 +182,12 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
     dock.removeAttribute("data-armed");
   }
 
-  function setMenu(open: boolean): void {
+  /** `snap` folds without the closing transition. */
+  function setMenu(open: boolean, snap = false): void {
     if (open === menuOpen) return;
     menuOpen = open;
+    if (snap) dock.setAttribute("data-snap", "");
+    else dock.removeAttribute("data-snap");
     dock.setAttribute("data-open", String(open));
     launcher.setAttribute("aria-expanded", String(open));
     if (!open) disarm();
@@ -196,15 +201,8 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
     items[((i % n) + n) % n]?.focus({ preventScroll: true });
   }
 
-  /** A key picked the attack: flash its icon, then strike. */
-  function press(attack: AttackDef): void {
-    const item = items[ATTACKS.indexOf(attack)];
-    item?.classList.add("pressed");
-    win.setTimeout(() => item?.classList.remove("pressed"), 110);
-    strike(attack);
-  }
-
   function strike(attack: AttackDef): void {
+    setMenu(false, true);
     win.clearTimeout(hideTimer);
     hideTimer = undefined;
     if (fade) {
@@ -319,7 +317,7 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
     if (!attack) return; // any other key ends the wait and reaches the page as usual
     e.preventDefault();
     e.stopImmediatePropagation();
-    press(attack);
+    strike(attack);
   };
   function setShortcut(next: ShortcutSetting): void {
     if (shortcut === null && next !== null) win.addEventListener("keydown", onShortcutKey, true);
@@ -354,7 +352,7 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
     const attack = attackByKey(e.key);
     let handled = true;
     if (attack) {
-      if (!e.repeat) press(attack);
+      if (!e.repeat) strike(attack);
     } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
       setMenu(true);
       focusItem(index + 1);

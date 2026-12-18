@@ -244,7 +244,7 @@ test("info page: change, turn off and reset the shortcut; chat tabs follow", asy
   const before = (await chat.evaluate(() => (window as any).pageKeydowns)) as number;
   await chat.keyboard.press("Control+Alt+KeyK");
   await chat.keyboard.press("Control+Quote");
-  await chat.waitForTimeout(650);
+  await chat.waitForTimeout(1000);
   assert.deepEqual(await companionCensus(chat), IDLE);
   assert.ok(((await chat.evaluate(() => (window as any).pageKeydowns)) as number) >= before + 2, "keys pass through to the page");
 
