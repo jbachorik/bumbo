@@ -1,43 +1,72 @@
 /**
- * The companion: a small launcher button plus the full-viewport overlay that
- * hosts the stage and the attack controls. Shared verbatim by the browser
- * extension and the mobile demo.
+ * The companion: a small launcher button with a radial menu of attack icons,
+ * and a transparent layer where the character takes the hit. Shared verbatim
+ * by the browser extension and the mobile demo.
+ *
+ * Behaviour:
+ *  - Clicking the launcher fans the four attack icons out around it. Clicking
+ *    it again, clicking anywhere else on the page, or Escape folds them back.
+ *  - Picking an attack shows the character over the page on a transparent,
+ *    click-through layer. The page stays fully usable meanwhile.
+ *  - When the last attack has played out, the character lingers briefly,
+ *    fades and is removed, and the menu folds back. Nothing needs closing.
+ *  - Escape removes everything at once.
+ *  - Ctrl+' (see shortcut.ts) does the same from the keyboard without moving
+ *    focus out of the page: it fans the menu out, and a 1-4 key pressed
+ *    within half a second picks the attack instead of being typed. With no
+ *    key, a random attack plays; any other key cancels.
  *
  * Lifecycle guarantees:
- *  - Nothing but the launcher exists while closed.
- *  - open() builds the overlay; close() disposes the stage (timers and
- *    animations), removes the overlay subtree and every listener it added,
- *    and returns focus to where it was.
- *  - destroy() additionally removes the launcher and the host element.
- *  - It never reads page content, and makes no network requests.
+ *  - While idle only the launcher and the folded menu exist. The only page
+ *    listener is the shortcut's keydown, which ignores every other key.
+ *  - The character layer is built on the first attack and fully disposed
+ *    (timers, animations, DOM) when it goes away.
+ *  - It never reads page content and makes no network requests.
  */
 import { createBadge, createWeapon } from "./art.ts";
-import { ATTACKS, attackByKey, type AttackDef } from "./attacks.ts";
+import { ATTACKS, attackByKey, type AttackDef, type AttackId } from "./attacks.ts";
 import { h } from "./dom.ts";
+import { ARM_MS, MODIFIER_KEYS, SHORTCUT, isShortcut } from "./shortcut.ts";
 import { createStage, type Stage } from "./stage.ts";
 import { CSS } from "./styles.ts";
 
 export const HOST_ID = "bumbo-companion";
 
+/**
+ * How long the character stays after its last attack, before fading. Linger
+ * plus fade stays under the stage's 1.5 s "sorry" face, so he leaves apologising.
+ */
+export const LINGER_MS = 1200;
+const FADE_MS = 240;
+
+/**
+ * Where the attack icons sit around the launcher, in ATTACKS order: angles in
+ * degrees in screen coordinates (0 = right, 90 = down). The launcher is in the
+ * bottom-right corner, so the fan opens upwards and to the left.
+ */
+const ANGLES = [270, 230, 190, 150] as const;
+const RADIUS_PX = 80;
+
+const CAPTION = "Bumbo is a cartoon. Its lines are canned jokes, not output from any real AI.";
+
 export interface Companion {
   readonly host: HTMLElement;
-  readonly isOpen: boolean;
-  open(): void;
-  close(): void;
+  readonly isMenuOpen: boolean;
+  /** Whether the character is on screen. */
+  readonly isShowing: boolean;
+  openMenu(): void;
+  closeMenu(): void;
+  attack(id: AttackId): void;
+  /** Remove the character and fold the menu immediately. */
+  dismiss(): void;
   destroy(): void;
 }
 
-export interface CompanionOptions {
-  /** Product name shown in the overlay title. */
-  readonly title?: string;
-}
-
-export function mountCompanion(doc: Document, options: CompanionOptions = {}): Companion {
+export function mountCompanion(doc: Document): Companion {
   const view = doc.defaultView;
   if (!view) throw new Error("mountCompanion needs a document with a window");
   const win: Window & typeof globalThis = view;
-  const existing = doc.getElementById(HOST_ID);
-  if (existing) existing.remove();
+  doc.getElementById(HOST_ID)?.remove();
 
   const host = doc.createElement("div");
   host.id = HOST_ID;
@@ -57,164 +86,288 @@ export function mountCompanion(doc: Document, options: CompanionOptions = {}): C
     shadow.appendChild(h(doc, "style", undefined, CSS));
   }
 
-  const root = h(doc, "div", { class: "root" });
+  const reducedQuery = win.matchMedia("(prefers-reduced-motion: reduce)");
+
   const launcher = h(
     doc,
     "button",
-    { class: "launcher", type: "button", "aria-label": "Open Bumbo, the cartoon punching bot", title: "Bumbo: beat a bot" },
+    {
+      class: "launcher",
+      type: "button",
+      "aria-label": "Bumbo: beat a cartoon bot",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "aria-controls": "bumbo-attacks",
+      "aria-keyshortcuts": SHORTCUT.aria,
+      title: `Bumbo (${SHORTCUT.label}, then 1-4)`,
+    },
     createBadge(doc),
   );
-  root.appendChild(launcher);
+  const menu = h(doc, "div", { class: "menu", id: "bumbo-attacks", role: "menu", "aria-label": "Attacks" });
+  const items: HTMLButtonElement[] = [];
+  ATTACKS.forEach((attack, i) => {
+    const angle = ANGLES[i] ?? 270;
+    const rad = (angle * Math.PI) / 180;
+    const item = h(
+      doc,
+      "button",
+      {
+        // The label of a near-vertical item goes above it; the others' go to
+        // the left, where the fan leaves room.
+        class: angle > 240 && angle < 300 ? "item tip-up" : "item",
+        type: "button",
+        role: "menuitem",
+        tabindex: "-1",
+        "data-attack": attack.id,
+        "aria-label": attack.name,
+        "aria-keyshortcuts": attack.key,
+      },
+      createWeapon(doc, attack.weapon),
+      h(doc, "span", { class: "tip", "aria-hidden": "true" }, `${attack.label} · ${attack.key}`),
+    );
+    item.style.setProperty("--x", `${(Math.cos(rad) * RADIUS_PX).toFixed(1)}px`);
+    item.style.setProperty("--y", `${(Math.sin(rad) * RADIUS_PX).toFixed(1)}px`);
+    item.style.setProperty("--i", String(i));
+    item.addEventListener("click", () => strike(attack));
+    items.push(item);
+    menu.appendChild(item);
+  });
+  const dock = h(doc, "div", { class: "dock", "data-open": "false" }, launcher, menu);
+  const live = h(doc, "div", { class: "sr", "aria-live": "polite" });
+  const root = h(doc, "div", { class: "root" }, dock, live);
   shadow.appendChild(root);
 
-  const reducedQuery = win.matchMedia("(prefers-reduced-motion: reduce)");
-  let session: { overlay: HTMLElement; stage: Stage; teardown: () => void; returnFocus: Element | null } | null = null;
+  let menuOpen = false;
+  let show: { layer: HTMLElement; stage: Stage } | null = null;
+  let hideTimer: number | undefined;
+  let fade: Animation | null = null;
+  let listening = false;
+  let armed = false;
+  let armTimer: number | undefined;
 
-  function open(): void {
-    if (session) return;
-    const returnFocus = doc.activeElement;
-
-    const live = h(doc, "div", { class: "sr", "aria-live": "polite" });
-    const combo = h(doc, "span", { class: "combo", hidden: true });
-    const stage = createStage(doc, {
-      prefersReducedMotion: () => reducedQuery.matches,
-      onImpact({ attack, quip, combo: n }) {
-        live.textContent = `${attack.name}. Bumbo says: ${quip}`;
-        combo.hidden = n < 2;
-        combo.textContent = `×${n} combo`;
-      },
-    });
-
-    const buttons = new Map<string, HTMLButtonElement>();
-    const fire = (attack: AttackDef): void => stage.attack(attack.id);
-    const controls = h(doc, "div", { class: "controls", role: "group", "aria-label": "Attacks" });
-    for (const attack of ATTACKS) {
-      const btn = h(
-        doc,
-        "button",
-        { class: "attack", type: "button", "data-attack": attack.id, "aria-label": attack.name, "aria-keyshortcuts": attack.key },
-        h(doc, "span", { class: "icon" }, createWeapon(doc, attack.weapon)),
-        h(doc, "span", { class: "label" }, attack.label),
-        h(doc, "kbd", { "aria-hidden": "true" }, attack.key),
-      );
-      btn.addEventListener("click", () => fire(attack));
-      buttons.set(attack.id, btn);
-      controls.appendChild(btn);
-    }
-
-    const closeBtn = h(doc, "button", { class: "close", type: "button", "aria-label": "Close Bumbo (Escape)", title: "Close (Esc)" }, "×");
-    closeBtn.addEventListener("click", close);
-
-    // Tapping the character itself throws a random attack.
-    stage.el.querySelector(".char")?.addEventListener("click", () => {
+  function arm(): void {
+    armed = true;
+    dock.setAttribute("data-armed", "true");
+    win.clearTimeout(armTimer);
+    armTimer = win.setTimeout(() => {
+      // No choice made in time: surprise attack.
       const pick = ATTACKS[Math.floor(Math.random() * ATTACKS.length)];
-      if (pick) fire(pick);
-    });
+      disarm();
+      if (pick) press(pick);
+    }, ARM_MS);
+  }
 
-    const overlay = h(
-      doc,
-      "div",
-      { class: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "Bumbo: beat a cartoon bot" },
-      h(doc, "div", { class: "topbar" }, h(doc, "h2", { class: "title" }, options.title ?? "Bumbo"), combo, h(doc, "span", { class: "spacer" }), closeBtn),
-      h(doc, "div", { class: "arena" }, stage.el),
-      h(
+  function disarm(): void {
+    win.clearTimeout(armTimer);
+    armTimer = undefined;
+    if (!armed) return;
+    armed = false;
+    dock.removeAttribute("data-armed");
+  }
+
+  function setMenu(open: boolean): void {
+    if (open === menuOpen) return;
+    menuOpen = open;
+    dock.setAttribute("data-open", String(open));
+    launcher.setAttribute("aria-expanded", String(open));
+    if (!open) disarm();
+    // Folded items are hidden; do not leave keyboard focus on one.
+    if (!open && items.includes(shadow.activeElement as HTMLButtonElement)) launcher.focus({ preventScroll: true });
+    sync();
+  }
+
+  function focusItem(i: number): void {
+    const n = items.length;
+    items[((i % n) + n) % n]?.focus({ preventScroll: true });
+  }
+
+  /** A key picked the attack: flash its icon, then strike. */
+  function press(attack: AttackDef): void {
+    const item = items[ATTACKS.indexOf(attack)];
+    item?.classList.add("pressed");
+    win.setTimeout(() => item?.classList.remove("pressed"), 110);
+    strike(attack);
+  }
+
+  function strike(attack: AttackDef): void {
+    win.clearTimeout(hideTimer);
+    hideTimer = undefined;
+    if (fade) {
+      fade.cancel();
+      fade = null;
+    }
+    if (!show) {
+      const combo = h(doc, "span", { class: "combo", hidden: true });
+      const stage = createStage(doc, {
+        prefersReducedMotion: () => reducedQuery.matches,
+        onImpact({ attack: a, quip, combo: n }) {
+          live.textContent = `${a.name}. Bumbo says: ${quip}`;
+          combo.hidden = n < 2;
+          combo.textContent = `×${n} combo`;
+        },
+        onIdle: scheduleHide,
+      });
+      const layer = h(
         doc,
         "div",
-        { class: "bottom" },
-        controls,
-        h(
-          doc,
-          "p",
-          { class: "note" },
-          "Bumbo is a made-up cartoon. Its lines are canned jokes, not output from any real AI. Independent parody, not affiliated with any AI provider.",
-        ),
-      ),
-      live,
-    );
-
-    const focusables = (): HTMLElement[] => [closeBtn, ...buttons.values()];
-
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        close();
-        return;
-      }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Tab") {
-        // Keep focus inside the dialog while it is open.
-        const items = focusables();
-        const current = shadow.activeElement as HTMLElement | null;
-        const i = current ? items.indexOf(current) : -1;
-        const next = items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length];
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        next?.focus();
-        return;
-      }
-      const attack = attackByKey(e.key);
-      if (attack) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (e.repeat) return;
-        const btn = buttons.get(attack.id);
-        btn?.classList.add("pressed");
-        win.setTimeout(() => btn?.classList.remove("pressed"), 110);
-        fire(attack);
-        return;
-      }
-      // Other keys must not reach the page behind the modal overlay (many
-      // chat pages focus their input on any keypress), unless the event
-      // comes from our own buttons (Enter / Space activation).
-      if (!e.composedPath().includes(host)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-      }
-    };
-    // Capture on window so the page's own shortcuts do not fire first.
-    win.addEventListener("keydown", onKeyDown, true);
-
-    launcher.hidden = true;
-    root.appendChild(overlay);
-    session = {
-      overlay,
-      stage,
-      returnFocus,
-      teardown: () => win.removeEventListener("keydown", onKeyDown, true),
-    };
-    buttons.get(ATTACKS[0]?.id ?? "")?.focus({ preventScroll: true });
+        { class: "layer", "aria-hidden": "true" },
+        h(doc, "div", { class: "scene" }, stage.el, combo, h(doc, "p", { class: "caption" }, CAPTION)),
+      );
+      // Attach before attacking so the first frame is already on screen.
+      root.insertBefore(layer, dock);
+      show = { layer, stage };
+    }
+    show.stage.attack(attack.id);
+    sync();
   }
 
-  function close(): void {
-    const s = session;
-    if (!s) return;
-    session = null;
-    s.teardown();
-    s.stage.dispose();
-    s.overlay.remove();
-    launcher.hidden = false;
-    const target = s.returnFocus;
-    if (target instanceof win.HTMLElement && target.isConnected && target !== doc.body && target !== host) {
-      target.focus({ preventScroll: true });
+  function scheduleHide(): void {
+    win.clearTimeout(hideTimer);
+    hideTimer = win.setTimeout(() => {
+      hideTimer = undefined;
+      if (!show) return;
+      if (reducedQuery.matches) {
+        teardown();
+        return;
+      }
+      const anim = show.layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: "ease-in", fill: "forwards" });
+      fade = anim;
+      anim.addEventListener("finish", () => {
+        if (fade !== anim) return;
+        fade = null;
+        teardown();
+      });
+    }, LINGER_MS);
+  }
+
+  /** Removes the character, if shown, and folds the menu. */
+  function teardown(): void {
+    win.clearTimeout(hideTimer);
+    hideTimer = undefined;
+    if (fade) {
+      fade.cancel();
+      fade = null;
+    }
+    const s = show;
+    show = null;
+    if (s) {
+      s.stage.dispose();
+      s.layer.remove();
+    }
+    setMenu(false);
+    sync();
+  }
+
+  // Page-level listeners exist only while the menu is open or the character
+  // is on screen.
+  const onWindowKeyDown = (e: KeyboardEvent): void => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    teardown();
+  };
+  const onPointerDown = (e: PointerEvent): void => {
+    // A press elsewhere folds the menu and is passed on to the page untouched.
+    if (!e.composedPath().includes(host)) setMenu(false);
+  };
+  function sync(): void {
+    const active = menuOpen || show !== null;
+    if (active === listening) return;
+    listening = active;
+    if (active) {
+      win.addEventListener("keydown", onWindowKeyDown, true);
+      win.addEventListener("pointerdown", onPointerDown, true);
     } else {
-      launcher.focus({ preventScroll: true });
+      win.removeEventListener("keydown", onWindowKeyDown, true);
+      win.removeEventListener("pointerdown", onPointerDown, true);
     }
   }
 
-  launcher.addEventListener("click", open);
+  // The shortcut works from anywhere on the page, so this one listener stays
+  // installed. It acts on the shortcut itself and, while armed, on the next
+  // non-modifier key; everything else passes through untouched.
+  const onShortcutKey = (e: KeyboardEvent): void => {
+    if (isShortcut(e)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) {
+        setMenu(true);
+        arm();
+      }
+      return;
+    }
+    if (!armed || MODIFIER_KEYS.has(e.key)) return;
+    disarm();
+    const attack = e.ctrlKey || e.metaKey || e.altKey ? undefined : attackByKey(e.key);
+    if (!attack) return; // any other key ends the wait and reaches the page as usual
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    press(attack);
+  };
+  win.addEventListener("keydown", onShortcutKey, true);
+
+  launcher.addEventListener("click", (e) => {
+    if (menuOpen) {
+      setMenu(false);
+      return;
+    }
+    setMenu(true);
+    if (e.detail === 0) focusItem(0); // opened from the keyboard
+  });
+
+  // Keys pressed while focus is inside the companion.
+  root.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const index = items.indexOf(e.target as HTMLButtonElement);
+    const attack = attackByKey(e.key);
+    let handled = true;
+    if (attack) {
+      if (!e.repeat) press(attack);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      setMenu(true);
+      focusItem(index + 1);
+    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      setMenu(true);
+      focusItem(index < 0 ? items.length - 1 : index - 1);
+    } else if (menuOpen && e.key === "Home") {
+      focusItem(0);
+    } else if (menuOpen && e.key === "End") {
+      focusItem(items.length - 1);
+    } else {
+      handled = false;
+    }
+    if (handled) e.preventDefault();
+    // Keys typed into the companion are not page shortcuts.
+    e.stopPropagation();
+  });
+
+  // Focus leaving the companion folds the menu, as a click elsewhere does.
+  root.addEventListener("focusout", (e) => {
+    const next = e.relatedTarget as Node | null;
+    if (next && shadow.contains(next)) return;
+    setMenu(false);
+  });
+
   (doc.body ?? doc.documentElement).appendChild(host);
 
   return {
     host,
-    get isOpen() {
-      return session !== null;
+    get isMenuOpen() {
+      return menuOpen;
     },
-    open,
-    close,
+    get isShowing() {
+      return show !== null;
+    },
+    openMenu: () => setMenu(true),
+    closeMenu: () => setMenu(false),
+    attack(id) {
+      const def = ATTACKS.find((a) => a.id === id);
+      if (def) strike(def);
+    },
+    dismiss: teardown,
     destroy() {
-      close();
-      launcher.removeEventListener("click", open);
+      teardown();
+      win.removeEventListener("keydown", onShortcutKey, true);
       host.remove();
     },
   };

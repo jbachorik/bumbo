@@ -17,6 +17,8 @@ export interface StageOptions {
   readonly prefersReducedMotion: () => boolean;
   /** Called at each impact; used by the overlay for the live region and combo badge. */
   readonly onImpact?: (info: { attack: AttackDef; quip: string; combo: number }) => void;
+  /** Called when the last attack has played out and nothing else is queued. */
+  readonly onIdle?: () => void;
   readonly random?: () => number;
 }
 
@@ -160,6 +162,7 @@ export function createStage(doc: Document, opts: StageOptions): Stage {
         el.removeAttribute("data-attack");
         setFace("sorry");
         idleTimer = win.setTimeout(() => setFace("smug"), SORRY_MS);
+        opts.onIdle?.();
       },
       onCancel() {
         stopMotion();

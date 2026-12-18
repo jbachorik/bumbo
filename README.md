@@ -1,9 +1,9 @@
 # Bumbo: beat a bot
 
 A small entertainment overlay for AI chat websites. When an assistant gives you
-a frustrating answer, click the Bumbo button, clobber an original cartoon robot
-with a punch, kick, slap or uppercut, close it, and get back to your
-conversation.
+a frustrating answer, click the Bumbo button (or press Ctrl+'), clobber an
+original cartoon robot with a punch, kick, slap or uppercut, and carry on with
+your conversation: the robot leaves by itself when the hit is over.
 
 Bumbo is an independent parody product. It is **not affiliated with, endorsed
 by, or sponsored by any AI provider**. It is not a chatbot, not a game, and it
@@ -173,22 +173,45 @@ Things to know:
 
 - **Launcher.** A 44 px round button, fixed near the lower-right corner,
   semi-transparent until hovered or focused. Nothing else exists on the page
-  until you click it.
-- **Overlay.** A modal layer over the page with the character, four labelled
-  attack buttons, and a close button. Tapping the character throws a random
-  attack.
-- **Keyboard.** `1` punch, `2` kick, `3` slap, `4` uppercut, `Esc` closes,
-  `Tab` cycles the five controls. While the overlay is open, key presses are
-  not passed to the page behind it.
-- **Closing.** The × button or `Esc` removes the overlay's DOM, cancels its
-  animations and timers, removes its key listener, and returns focus to where
-  it was. Only the launcher remains.
+  until you use it.
+- **Radial menu.** Clicking the launcher fans out four 44 px attack icons on an
+  80 px arc around it (above and to the left). Each icon's label ("Kick · 2")
+  appears on hover or keyboard focus. Clicking the launcher again, clicking
+  anywhere outside, or `Esc` folds the menu; the outside click still reaches
+  the page.
+- **Animation layer.** An attack plays on a full-viewport layer with a
+  transparent background and `pointer-events: none`, so the chat stays visible
+  and clickable and you can keep typing while the robot is hit. About 1.2 s
+  after the last attack finishes, the robot fades out (240 ms) and the layer's
+  DOM is removed. There is nothing to close.
+- **Keyboard.** With the menu open: `1` punch, `2` kick, `3` slap, `4`
+  uppercut, arrow keys / `Home` / `End` move between icons, `Enter` fires the
+  focused one. Those keys are not passed to the page. `Esc` stops everything:
+  menu, animation and layer.
+- **Shortcut.** `Ctrl+'` (Control, also on a Mac) opens the menu from anywhere
+  on the page without moving the focus, and arms it for 500 ms:
+  - a digit `1`–`4` in that window fires that attack and is not typed into the
+    page;
+  - no key in that window fires a random attack;
+  - any other key cancels without an attack and is passed to the page as usual.
+
+  `Ctrl+'` was chosen because neither Chromium nor Firefox binds it: Chromium's
+  [accelerator_table.cc](https://github.com/chromium/chromium/blob/main/chrome/browser/ui/accelerator_table.cc)
+  and [accelerators_cocoa.mm](https://github.com/chromium/chromium/blob/main/chrome/browser/ui/cocoa/accelerators_cocoa.mm)
+  have no entry for `VKEY_OEM_7`, and Firefox's
+  [browserSets.ftl](https://github.com/mozilla-firefox/firefox/blob/main/browser/locales/en-US/browser/browserSets.ftl)
+  binds no apostrophe key. Option+letter types characters on macOS and
+  Ctrl+letter is used for text editing, so those were ruled out. The chat
+  sites' own shortcuts were **not** checked. The key is defined once, in
+  `src/engine/shortcut.ts`. The shortcut needs one `keydown` listener on the
+  page's window for as long as the companion is mounted; it reads only the key
+  code and modifier flags.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, attacks play as a
   short static pose: the weapon and the impact burst fade in at the point of
   contact and the face changes. There is no travel, spin, shake or idle bob.
 - **Reactions.** The speech-bubble lines are a fixed list in
-  `src/engine/reactions.ts`. The overlay states that they are canned jokes and
-  not output from any real AI.
+  `src/engine/reactions.ts`. A caption under the robot states that they are
+  canned jokes and not output from any real AI.
 
 ### Attacks triggered during another attack
 
@@ -213,7 +236,8 @@ src/engine/            reusable, browser-agnostic component (no extension APIs)
   sequencer.ts         queue/interrupt policy and combo counter (no DOM)
   reactions.ts         canned one-liners
   stage.ts             character + animation engine (Web Animations API)
-  companion.ts         launcher + overlay dialog, input handling, cleanup
+  companion.ts         launcher, radial menu, animation layer, input, cleanup
+  shortcut.ts          the Ctrl+' shortcut definition and arm window
   styles.ts            all CSS, applied inside a shadow root
   dom.ts               createElement helpers (no innerHTML)
 src/extension/
@@ -343,10 +367,10 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | --- | --- |
 | `npm run typecheck` (strict TypeScript) | Pass |
 | `npm run build` (extension and demo) | Pass |
-| Unit tests (18): the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 18 pass |
+| Unit tests (20): the Ctrl+' shortcut matcher accepts only Ctrl+' with no other modifier; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 20 pass |
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
-| Browser tests on the demo (11): closed state; each attack is distinct and goes through scared, hit, dizzy, sorry; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid clicks; keyboard and focus; 25 open/close cycles including mid-attack with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets and no overflow; no extra requests | 11 pass |
-| Browser tests on the loaded extension (11): seven mocked hostnames; survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own; disclaimer present | 11 pass |
+| Browser tests on the demo (15): idle state; radial geometry (80 px ring, 44 px icons, no overlap, hover label); each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid clicks; keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~500 ms), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow and typing mid-animation; no extra requests | 15 pass |
+| Browser tests on the loaded extension (11): seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own; disclaimer present | 11 pass |
 | Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |
 
 Known limitations:
