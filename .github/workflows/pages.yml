@@ -1,9 +1,10 @@
 name: Website
 
 # Builds dist/site (landing page, privacy policy, demo) and commits it to the
-# gh_pages branch, which GitHub Pages publishes at bumbo.dev (Settings → Pages:
-# "Deploy from a branch", gh_pages, / (root)). The build writes the CNAME file,
-# so the custom domain is kept on every deploy.
+# gh_pages branch, which GitHub Pages publishes at
+# https://jbachorik.github.io/bumbo/ (Settings → Pages: "Deploy from a branch",
+# gh_pages, / (root); no custom domain). bumbo.dev redirects there from the
+# registrar.
 
 on:
   push:
