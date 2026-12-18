@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The scripts and tests are TypeScript run by Node's type stripping,
+      # which needs 22.18 or newer (see "engines" in package.json).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check Node.js version
+        run: node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<22||(a===22&&b<18)) { console.error("need Node >= 22.18, got "+process.versions.node); process.exit(1) }'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Build and lint the Firefox manifest
+        run: npm run lint:firefox
+
+      - name: Quick start script (build only)
+        run: ./quickstart.sh --no-demo
+
+      - name: Install Chromium for the browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Upload built extensions
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bumbo-dist
+          path: |
+            dist/extension
+            dist/firefox
+          if-no-files-found: error
+          retention-days: 14

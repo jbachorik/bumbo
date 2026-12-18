@@ -48,6 +48,14 @@ the same network can open the demo in its browser. Set `PORT` to change the
 port. The browser tests need Playwright's Chromium (`npx playwright install
 chromium` if it is not already present).
 
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+typecheck, unit tests, the Firefox manifest lint, the quick start script, and
+the browser tests in Playwright's Chromium. A green run uploads
+`dist/extension` and `dist/firefox` as the `bumbo-dist` artifact. The browser
+tests never contact the real AI sites, in CI or locally.
+
 ### Load the unpacked extension
 
 1. Run `npm run build`.
@@ -110,6 +118,7 @@ src/extension/
   content.ts           content script: mounts the companion, re-attaches it
   info.template.html   info/settings screen with the disclaimer
 src/demo/              mock chat page that mounts the same companion
+.github/workflows/ci.yml   CI: typecheck, lint, unit and browser tests
 quickstart.sh          install + build + serve the demo, in one command
 scripts/
   build.ts             esbuild bundling; generates manifest.json and info.html
