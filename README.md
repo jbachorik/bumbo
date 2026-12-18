@@ -14,6 +14,7 @@ never reads or changes what an assistant says.
 | Part | Status |
 | --- | --- |
 | Chromium Manifest V3 extension (`dist/extension`) | Implemented; tested in headless Chromium against local mock pages served on the real hostnames. **Not tested on the live sites** (see [Compatibility](#compatibility)). |
+| Firefox build (`dist/firefox`) | Manifest implemented; passes Mozilla's `addons-linter` with 0 errors and 0 warnings. **Not loaded or run in Firefox** (no Firefox binary was available). |
 | Mobile-browser demo (`dist/demo`) | Implemented and tested with touch emulation at phone sizes. It is a local mock chat page. It does **not** inject anything into native mobile AI apps. |
 | Native mobile integration | Investigated only: [docs/MOBILE_FEASIBILITY.md](docs/MOBILE_FEASIBILITY.md). Nothing native was built or tested. |
 
@@ -24,7 +25,8 @@ Node's built-in type stripping) and npm.
 
 ```sh
 npm install
-npm run build        # writes dist/extension and dist/demo
+npm run build        # writes dist/extension, dist/firefox and dist/demo
+npm run lint:firefox # builds, then runs Mozilla's addons-linter on dist/firefox
 npm run demo         # builds, then serves the demo on http://localhost:5173/
 npm test             # typecheck + unit tests + browser tests
 ```
@@ -110,12 +112,38 @@ ASSETS.md              asset sources and licences
 To add or change a supported site, edit `src/extension/sites.ts` and rebuild.
 The manifest's match patterns and the info screen's list are generated from it.
 
+### Load the Firefox build (untested)
+
+1. Run `npm run build`.
+2. Open `about:debugging#/runtime/this-firefox` in Firefox 140 or newer.
+3. Click **Load Temporary Add-on** and choose `dist/firefox/manifest.json`.
+
+This build has not been run in Firefox; see [Compatibility](#compatibility).
+
 ### Other browsers
 
-The content script and the info page use no `chrome.*` API at all, so the only
-Chromium-specific file is the generated manifest. A Firefox or Safari build
-would need its own manifest (and, for Safari, a containing app). **Neither is
-implemented or tested**, and neither is claimed as supported.
+The content script and the info page use no `chrome.*` or `browser.*` API and
+there is no background script, so the browsers differ only in the manifest.
+
+**Firefox.** `dist/firefox` holds the same files as `dist/extension` with a
+manifest that adds `browser_specific_settings` (`scripts/manifest.ts`):
+
+- `gecko.id`: AMO requires an ID for Manifest V3
+  ([Extension Workshop](https://extensionworkshop.com/documentation/develop/extensions-and-the-add-on-id/)).
+  The value is `FIREFOX_ADDON_ID`. It cannot be changed after the first signed
+  upload, so confirm it before submitting.
+- `gecko.data_collection_permissions: { required: ["none"] }`: required for
+  new extensions since 2025-11-03
+  ([Mozilla Add-ons blog](https://blog.mozilla.org/addons/2025/10/23/data-collection-consent-changes-for-new-firefox-extensions/),
+  [Extension Workshop](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)).
+- `strict_min_version` 140 (desktop) and 142 (Android): the versions from
+  which the linter reports that key as supported. This is also above Firefox
+  127, the first release that shows Manifest V3 content-script hosts in the
+  install prompt
+  ([MDN host_permissions](https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/manifest.json/host_permissions)).
+  Before 127 the script would not run until the user enabled each site.
+
+**Safari** would need a containing app built with Xcode. Not implemented.
 
 ## Permissions and privacy
 
@@ -149,7 +177,8 @@ exercised, and says how.
 | DeepSeek, `chat.deepseek.com` | Yes | **Mock only** | |
 | Meta AI, `www.meta.ai`, `meta.ai` | Yes | **Mock only** | |
 | Mobile browser demo (touch, 320 to 375 px wide, landscape) | Yes | Yes, Chromium touch/mobile emulation | Not run on a physical phone. |
-| Firefox (desktop or Android) | No | No | |
+| Firefox desktop, 140+ | Manifest only | **Lint only** (`addons-linter` 10.18: 0 errors, 0 warnings) | Never loaded in Firefox. Shadow DOM, constructable stylesheets and the Web Animations API behave per spec there as far as known, but that is an expectation, not a result. |
+| Firefox for Android, 142+ | Manifest only | **Lint only** | Same build; never run. |
 | Safari (macOS or iOS) | No | No | Needs Xcode and a containing app. |
 | Android native overlay app | No | No | No Android SDK, emulator or device was available. |
 | iOS native apps | No | No | No public API for it; see the feasibility document. |
@@ -186,7 +215,8 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | --- | --- |
 | `npm run typecheck` (strict TypeScript) | Pass |
 | `npm run build` (extension and demo) | Pass |
-| Unit tests (11): sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 11 pass |
+| Unit tests (12): Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 12 pass |
+| `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
 | Browser tests on the demo (11): closed state; each attack is distinct and goes through scared, hit, dizzy, sorry; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid clicks; keyboard and focus; 25 open/close cycles including mid-attack with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets and no overflow; no extra requests | 11 pass |
 | Browser tests on the loaded extension (11): seven mocked hostnames; survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own; disclaimer present | 11 pass |
 | Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |

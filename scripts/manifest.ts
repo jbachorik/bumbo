@@ -28,3 +28,40 @@ export function buildManifest(version: string): Record<string, unknown> {
     ],
   };
 }
+
+/**
+ * Add-on ID for Firefox. AMO requires one for Manifest V3 and it cannot be
+ * changed after the first signed upload, so settle it before submitting.
+ */
+export const FIREFOX_ADDON_ID = "bumbo@jbachorik.github.io";
+
+/**
+ * Minimum versions. Two things set the floor:
+ *  - Firefox 127 is the first release that shows content-script hosts in the
+ *    install prompt for Manifest V3. Before it they were not granted on
+ *    install, so the script would not run until the user enabled each site.
+ *  - `data_collection_permissions` is understood from Firefox 140 on desktop
+ *    and 142 on Android (per Mozilla's addons-linter).
+ */
+export const FIREFOX_MIN_VERSION = "140.0";
+export const FIREFOX_ANDROID_MIN_VERSION = "142.0";
+
+/**
+ * The Firefox manifest: the Chromium one plus the Gecko block. Nothing else
+ * differs, because the extension has no background script and calls no
+ * extension APIs.
+ */
+export function buildFirefoxManifest(version: string): Record<string, unknown> {
+  return {
+    ...buildManifest(version),
+    browser_specific_settings: {
+      gecko: {
+        id: FIREFOX_ADDON_ID,
+        strict_min_version: FIREFOX_MIN_VERSION,
+        // Required by AMO for new extensions; Bumbo collects and sends nothing.
+        data_collection_permissions: { required: ["none"] },
+      },
+      gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
+    },
+  };
+}

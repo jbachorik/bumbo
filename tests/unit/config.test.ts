@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildManifest } from "../../scripts/manifest.ts";
+import { buildFirefoxManifest, buildManifest } from "../../scripts/manifest.ts";
 import { ATTACKS } from "../../src/engine/attacks.ts";
 import { QUIPS, QuipPicker } from "../../src/engine/reactions.ts";
 import { SUPPORTED_SITES, allMatchPatterns } from "../../src/extension/sites.ts";
@@ -55,4 +55,14 @@ test("quip picker never repeats back to back", () => {
     assert.notEqual(q, prev);
     prev = q;
   }
+});
+
+test("Firefox manifest adds only the Gecko block and declares no data collection", () => {
+  const chromium = buildManifest("1.2.3");
+  const { browser_specific_settings: bss, ...rest } = buildFirefoxManifest("1.2.3") as Record<string, any>;
+  assert.deepEqual(rest, chromium);
+  assert.deepEqual(Object.keys(bss), ["gecko", "gecko_android"]);
+  assert.match(bss.gecko.id, /^[\w.+-]+@[\w.-]+$/);
+  assert.ok(Number.parseInt(bss.gecko.strict_min_version, 10) >= 127);
+  assert.deepEqual(bss.gecko.data_collection_permissions, { required: ["none"] });
 });

@@ -3,7 +3,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SUPPORTED_SITES } from "../src/extension/sites.ts";
-import { buildManifest } from "./manifest.ts";
+import { buildFirefoxManifest, buildManifest } from "./manifest.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
@@ -35,4 +35,9 @@ await cp(join(root, "LICENSE"), join(ext, "LICENSE"));
 
 await cp(join(root, "src/demo/index.html"), join(demo, "index.html"));
 
-console.log("built dist/extension and dist/demo");
+// Firefox: identical files, different manifest.
+const firefox = join(dist, "firefox");
+await cp(ext, firefox, { recursive: true });
+await writeFile(join(firefox, "manifest.json"), JSON.stringify(buildFirefoxManifest(pkg.version), null, 2) + "\n");
+
+console.log("built dist/extension, dist/firefox and dist/demo");
