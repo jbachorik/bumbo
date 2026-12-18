@@ -1,5 +1,5 @@
 /**
- * All overlay CSS. It is applied inside a shadow root (via a constructable
+ * All companion CSS. It is applied inside a shadow root (via a constructable
  * stylesheet where available), so it neither leaks into the host page nor
  * depends on it. `:host { all: initial }` stops inherited page styles.
  */
@@ -31,12 +31,19 @@ button {
 }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--ink); }
 
-/* ---------- launcher ---------- */
-.launcher {
+/* ---------- dock: launcher + radial attack menu ---------- */
+.dock {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 112px);
-  z-index: 2147483646;
+  width: 44px;
+  height: 44px;
+  z-index: 2;
+}
+.launcher {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   width: 44px;
   height: 44px;
   padding: 5px;
@@ -47,64 +54,109 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
   opacity: .72;
   transition: opacity .15s, transform .15s;
 }
-.launcher:hover, .launcher:focus-visible { opacity: 1; transform: scale(1.08); }
+.launcher:hover, .launcher:focus-visible, .dock[data-open="true"] .launcher { opacity: 1; }
+.launcher:hover, .launcher:focus-visible { transform: scale(1.08); }
 .launcher:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .launcher svg { display: block; width: 100%; height: 100%; }
 
-/* ---------- overlay ---------- */
-.overlay {
+/* Each item sits on the launcher when closed and flies out to (--x, --y). */
+.item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  padding: 7px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 3px 0 var(--ink);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(0, 0) scale(.4);
+  transition: transform .16s ease-in, opacity .14s ease-in, visibility 0s linear .16s;
+}
+.dock[data-open="true"] .item {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(var(--x), var(--y));
+  transition: transform .22s cubic-bezier(.3, 1.6, .5, 1), opacity .12s, visibility 0s;
+  transition-delay: calc(var(--i) * 28ms), calc(var(--i) * 28ms), 0s;
+}
+.dock[data-open="true"] .item:hover,
+.dock[data-open="true"] .item:focus-visible {
+  transform: translate(var(--x), var(--y)) scale(1.12);
+  background: #ffe27a;
+  transition-delay: 0s;
+}
+.dock[data-open="true"] .item:active,
+.dock[data-open="true"] .item.pressed {
+  transform: translate(var(--x), calc(var(--y) + 2px));
+  box-shadow: 0 1px 0 var(--ink);
+  transition-delay: 0s;
+}
+.item svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tip {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s;
+}
+.tip-up .tip { right: 0; top: auto; bottom: calc(100% + 8px); transform: none; }
+.item:hover .tip, .item:focus-visible .tip,
+.dock[data-armed="true"] .tip { opacity: 1; }
+
+/* ---------- layer: the character, over the page, never blocking it ---------- */
+.layer {
   position: fixed;
   inset: 0;
-  z-index: 2147483647;
+  z-index: 1;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  place-items: center;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 45%, rgba(48, 58, 110, .93), rgba(13, 16, 34, .96));
-  color: #fff;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  animation: fade-in .16s ease-out;
+  background: transparent;
+  pointer-events: none;
 }
-@keyframes fade-in { from { opacity: 0; } }
-
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px 0;
-  position: relative;
-  z-index: 3;
-}
-.title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .02em; }
+.scene { position: relative; }
 .combo {
-  font-size: 15px;
-  font-weight: 900;
+  position: absolute;
+  top: 14%;
+  right: 4%;
+  z-index: 3;
   padding: 3px 10px;
+  border: 2.5px solid var(--ink);
   border-radius: 999px;
   background: var(--accent);
   color: var(--ink);
-  border: 2.5px solid var(--ink);
-  transform: rotate(-4deg);
-}
-.spacer { flex: 1; }
-.close {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 2.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 22px;
+  font-size: 15px;
   font-weight: 900;
-  line-height: 1;
-  box-shadow: 0 3px 0 var(--ink);
+  transform: rotate(-6deg);
 }
-.close:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
-
-.arena {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 0;
+.caption {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  width: max-content;
+  max-width: 92vw;
+  margin: 0;
+  padding: 2px 9px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .88);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
 }
 
 /* ---------- stage (engine) ---------- */
@@ -126,7 +178,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
 .bob { width: 100%; height: 100%; animation: bob 2.6s ease-in-out infinite; }
 .stage:not([data-phase="idle"]) .bob { animation: none; }
 @keyframes bob { 50% { transform: translateY(-.7em) rotate(1.2deg); } }
-.char { display: block; width: 100%; height: 100%; overflow: visible; cursor: pointer; pointer-events: auto; }
+.char { display: block; width: 100%; height: 100%; overflow: visible; }
 .face { display: none; }
 .char[data-face="smug"] .face-smug,
 .char[data-face="scared"] .face-scared,
@@ -141,7 +193,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
 .ground-shadow {
   width: 12em; height: 2em; top: 21em;
   border-radius: 50%;
-  background: rgba(0, 0, 0, .32);
+  background: rgba(0, 0, 0, .22);
 }
 .weapon { width: 13em; height: 13em; opacity: 0; will-change: transform, opacity; }
 .weapon-art, .burst-art { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -188,71 +240,15 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
   transform: translateX(-50%) rotate(45deg);
 }
 
-/* ---------- controls ---------- */
-.bottom { position: relative; z-index: 3; padding: 0 10px 8px; }
-.controls {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  max-width: 560px;
-  margin: 0 auto;
-}
-.attack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 64px;
-  padding: 6px 2px;
-  border: 2.5px solid var(--ink);
-  border-radius: 16px;
-  background: var(--accent);
-  color: var(--ink);
-  box-shadow: 0 4px 0 var(--ink);
-  font-weight: 900;
-  font-size: 14px;
-  position: relative;
-  container-type: inline-size;
-}
-/* Sized from the button's own width, so the longest label ("Uppercut") fits
-   whatever font the system falls back to. 14px is the cap on wide buttons. */
-.attack .label { font-size: min(14px, 15cqw); white-space: nowrap; }
-.attack:hover { background: #ffe27a; }
-.attack:active, .attack.pressed { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
-.attack .icon { width: 30px; height: 30px; }
-.attack .icon svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.attack kbd {
-  position: absolute;
-  top: 4px; right: 6px;
-  font: inherit;
-  font-size: 11px;
-  opacity: .6;
-}
-@media (hover: none) { .attack kbd { display: none; } }
-.note {
-  margin: 8px auto 0;
-  max-width: 560px;
-  font-size: 11px;
-  line-height: 1.3;
-  text-align: center;
-  color: rgba(255, 255, 255, .78);
-}
 .sr {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
 
-@media (max-height: 460px) {
-  .attack { min-height: 48px; flex-direction: row; gap: 6px; }
-  .attack .icon { width: 24px; height: 24px; }
-  .note { display: none; }
-  .title { font-size: 15px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .overlay, .bob, .tw { animation: none; }
-  .launcher, .attack, .close { transition: none; }
+  .bob, .tw { animation: none; }
+  .launcher, .item, .dock[data-open="true"] .item, .tip { transition: none; }
   .launcher:hover, .launcher:focus-visible { transform: none; }
+  .dock[data-open="true"] .item:hover, .dock[data-open="true"] .item:focus-visible { transform: translate(var(--x), var(--y)); }
 }
 `;

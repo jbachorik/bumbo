@@ -16,7 +16,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext } from "playwright";
 import { SUPPORTED_SITES } from "../../src/extension/sites.ts";
-import { companionCensus, waitIdle } from "./helpers.ts";
+import { IDLE, companionCensus, openMenu, waitGone } from "./helpers.ts";
 
 const ext = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "extension");
 
@@ -76,30 +76,27 @@ for (const site of SUPPORTED_SITES) {
       await launcher.waitFor({ timeout: 5000 });
       const box = (await launcher.boundingBox())!;
       assert.ok(Math.abs(box.width - 44) < 1 && Math.abs(box.height - 44) < 1, `page CSS must not restyle the launcher: ${JSON.stringify(box)}`);
-      assert.equal(await page.locator(".overlay").count(), 0, "overlay is user-initiated");
+      assert.deepEqual(await companionCensus(page), IDLE, "nothing shows until the user asks");
 
-      await launcher.click();
-      await page.getByRole("dialog").waitFor();
-      const style = await page.locator(".attack").first().evaluate((el) => {
+      await openMenu(page);
+      const style = await page.locator('.item[data-attack="punch"]').evaluate((el) => {
         const cs = getComputedStyle(el);
-        return { size: cs.fontSize, color: cs.color, display: cs.display };
+        return { width: cs.width, background: cs.backgroundColor, visibility: cs.visibility, opacity: cs.opacity };
       });
-      assert.deepEqual(style, { size: "14px", color: "rgb(22, 27, 46)", display: "flex" }, "overlay styles are isolated");
+      assert.deepEqual(style, { width: "44px", background: "rgb(255, 216, 77)", visibility: "visible", opacity: "1" }, "styles are isolated");
 
-      await page.locator('.attack[data-attack="punch"]').click();
+      await page.locator('.item[data-attack="punch"]').click();
       await page.locator('.stage[data-phase="recovery"]').waitFor();
       assert.ok(await page.locator(".quip").isVisible());
-      await page.keyboard.press("2");
+      await page.keyboard.press("2"); // focus is on the punch icon
       await page.locator('.stage[data-attack="kick"]').waitFor();
-      assert.equal(await page.evaluate(() => (window as any).pageKeydowns), 0, "page shortcuts do not fire while the overlay is open");
-      await waitIdle(page);
+      assert.equal(await page.evaluate(() => (window as any).pageKeydowns), 0, "keys pressed in the companion do not reach page shortcuts");
 
-      await page.keyboard.press("Escape");
-      await page.getByRole("dialog").waitFor({ state: "detached" });
-      assert.deepEqual(await companionCensus(page), { hosts: 1, rootChildren: 1, overlays: 0, animations: 0 });
-
+      // The page works while the character is on screen.
       await page.locator("#prompt").click();
       await page.keyboard.type("after bumbo");
+      await waitGone(page);
+      assert.deepEqual(await companionCensus(page), IDLE, "the character left by itself");
       await page.locator("#send").click();
       assert.equal(await page.locator("#out").textContent(), "sent:after bumbo");
       assert.equal(await page.locator(".msg").textContent(), "A frustrating answer.", "page content untouched");
