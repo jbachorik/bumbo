@@ -5,10 +5,11 @@ import { ATTACKS } from "../../src/engine/attacks.ts";
 import { QUIPS, QuipPicker } from "../../src/engine/reactions.ts";
 import { SUPPORTED_SITES, allMatchPatterns } from "../../src/extension/sites.ts";
 
-test("manifest is MV3 and asks for nothing beyond the content script on configured hosts", () => {
+test("manifest is MV3 and asks only for storage plus the content script on configured hosts", () => {
   const m = buildManifest("1.2.3") as Record<string, any>;
   assert.equal(m.manifest_version, 3);
-  for (const key of ["permissions", "optional_permissions", "host_permissions", "optional_host_permissions", "background", "web_accessible_resources", "externally_connectable"]) {
+  assert.deepEqual(m.permissions, ["storage"], "storage holds only the shortcut setting; it shows no install warning");
+  for (const key of ["optional_permissions", "host_permissions", "optional_host_permissions", "background", "web_accessible_resources", "externally_connectable"]) {
     assert.equal(m[key], undefined, `${key} must be absent`);
   }
   assert.equal(m.content_scripts.length, 1);

@@ -7,6 +7,6 @@
   },
   "version": {
     "license": "MIT",
-    "approval_notes": "content.js is bundled and minified with esbuild from the TypeScript in src/. The attached source archive is the tagged commit. To reproduce: Node.js 22.18 or newer, then `npm ci` and `npm run build`; the output is dist/firefox. The extension has no background script, uses no extension APIs, makes no network requests and stores nothing."
+    "approval_notes": "content.js is bundled and minified with esbuild from the TypeScript in src/. The attached source archive is the tagged commit. To reproduce: Node.js 22.18 or newer, then `npm ci` and `npm run build`; the output is dist/firefox. The extension has no background script and makes no network requests. Its only permission, storage, keeps one value in storage.local: the user's keyboard-shortcut choice from the info page (info.js writes it; content.js only reads it)."
   }
 }

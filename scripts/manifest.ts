@@ -3,9 +3,12 @@ import { allMatchPatterns } from "../src/extension/sites.ts";
 /**
  * Builds the Chromium MV3 manifest from the site configuration.
  *
- * No `permissions`, no `host_permissions`, no background worker, no
- * web-accessible resources: the only capability is the content script on the
- * listed hosts.
+ * The only permission is `storage`, for the keyboard-shortcut setting; it
+ * shows no install warning in Chromium (no rule for it in
+ * chrome/common/extensions/permissions/chrome_permission_message_rules.cc)
+ * or Firefox (no string for it in
+ * toolkit/locales/en-US/toolkit/global/extensionPermissions.ftl).
+ * No `host_permissions`, no background worker, no web-accessible resources.
  */
 export function buildManifest(version: string): Record<string, unknown> {
   return {
@@ -16,6 +19,7 @@ export function buildManifest(version: string): Record<string, unknown> {
     description:
       "A cartoon bot to comically clobber when an AI chat annoys you. Independent parody; not affiliated with any AI provider.",
     icons: { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+    permissions: ["storage"],
     action: { default_title: "Bumbo: info", default_popup: "info.html" },
     options_ui: { page: "info.html", open_in_tab: true },
     content_scripts: [
@@ -48,8 +52,8 @@ export const FIREFOX_ANDROID_MIN_VERSION = "142.0";
 
 /**
  * The Firefox manifest: the Chromium one plus the Gecko block. Nothing else
- * differs, because the extension has no background script and calls no
- * extension APIs.
+ * differs, because the extension has no background script and uses only
+ * the storage API, which both browsers expose the same way.
  */
 export function buildFirefoxManifest(version: string): Record<string, unknown> {
   return {

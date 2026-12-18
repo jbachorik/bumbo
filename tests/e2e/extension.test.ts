@@ -9,12 +9,13 @@
  * sites' markup, scripts or headers.
  */
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { chromium, type BrowserContext } from "playwright";
+import { chromium, type BrowserContext, type Locator, type Page } from "playwright";
 import { SUPPORTED_SITES } from "../../src/extension/sites.ts";
 import { IDLE, companionCensus, openMenu, waitGone } from "./helpers.ts";
 
@@ -51,7 +52,10 @@ before(async () => {
   });
   context.on("request", (r) => requests.push(r.url()));
   await context.route("**/*", (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    // The extension's own pages (chrome-extension://) load from the extension.
+    if (!url.protocol.startsWith("http")) return route.continue();
+    const path = url.pathname;
     if (path === "/site.css") return route.fulfill({ contentType: "text/css", body: MOCK_CSS });
     if (path === "/site.js") return route.fulfill({ contentType: "text/javascript", body: MOCK_JS });
     return route.fulfill({ contentType: "text/html", headers: { "content-security-policy": CSP }, body: MOCK_PAGE });
@@ -148,6 +152,114 @@ test("the extension issued no network requests of its own", async () => {
   for (const api of ["fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "EventSource", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "chrome.", "browser."]) {
     assert.ok(!built.includes(api), `content script must not reference ${api}`);
   }
+  // Its only extension API use: read the shortcut setting and follow changes to it. It never writes.
+  assert.deepEqual([...built.matchAll(/\bchrome\b/g)].length, 1);
+  assert.ok(built.includes("globalThis.chrome"));
+  const uses = new Set([...built.matchAll(/\.(storage|runtime|tabs|scripting|cookies|history|webRequest|permissions)\b(?:\??\.\w+)*/g)].map((m) => m[0]));
+  assert.deepEqual([...uses].sort(), [".runtime?.lastError", ".storage", ".storage.local.get", ".storage?.onChanged.addListener"]);
+});
+
+/** Chromium's ID for an unpacked extension: SHA-256 of its absolute path, first 32 hex digits mapped 0-f to a-p. */
+async function extensionId(): Promise<string> {
+  const hex = createHash("sha256").update(await realpath(ext)).digest("hex").slice(0, 32);
+  return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
+}
+
+async function waitAttr(loc: Locator, name: string, want: string | null): Promise<void> {
+  const deadline = Date.now() + 3000;
+  let got: string | null = null;
+  while (Date.now() < deadline) {
+    got = await loc.getAttribute(name);
+    if (got === want) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.equal(got, want, name);
+}
+
+const stored = (page: Page): Promise<unknown> =>
+  page.evaluate(() => new Promise((r) => (globalThis as any).chrome.storage.local.get("shortcut", r)));
+const menuState = (page: Page): Promise<string | null> => page.locator(".dock").getAttribute("data-open");
+
+test("info page: change, turn off and reset the shortcut; chat tabs follow", async () => {
+  const chat = await context.newPage();
+  await chat.goto("https://chatgpt.com/");
+  const launcher = chat.locator(".launcher");
+  await launcher.waitFor();
+  await waitAttr(launcher, "aria-keyshortcuts", "Control+'");
+
+  const info = await context.newPage();
+  await info.goto(`chrome-extension://${await extensionId()}/info.html`);
+  const current = info.locator("#sc-current");
+  const status = info.locator("#sc-status");
+  assert.equal(await current.innerText(), "Ctrl+'");
+  assert.ok(await info.locator("#sc-reset").isDisabled(), "already the default");
+  assert.deepEqual(await stored(info), {}, "nothing stored until the user changes it");
+
+  // Esc cancels recording.
+  await info.locator("#sc-change").click();
+  assert.equal(await info.locator("#sc-change").getAttribute("aria-pressed"), "true");
+  await info.keyboard.press("Escape");
+  assert.equal(await status.innerText(), "Not changed.");
+  assert.equal(await current.innerText(), "Ctrl+'");
+
+  // A key without Ctrl/Alt/Cmd is refused; recording continues.
+  await info.locator("#sc-change").click();
+  await info.keyboard.press("Shift+KeyK");
+  assert.match(await status.innerText(), /^Hold Ctrl, Alt \(Option\) or Cmd too/);
+  await info.keyboard.press("Control+Alt+KeyK");
+  assert.equal(await current.innerText(), "Ctrl+Alt+K");
+  assert.match(await status.innerText(), /^Saved: Ctrl\+Alt\+K\./);
+  assert.match(await info.locator("#kb-help").innerText(), /press Ctrl\+Alt\+K \(/);
+  assert.deepEqual(await stored(info), { shortcut: { code: "KeyK", ctrl: true, alt: true, shift: false, meta: false } });
+
+  // The open chat tab switches at once; the old shortcut is free again.
+  await waitAttr(launcher, "aria-keyshortcuts", "Control+Alt+K");
+  await chat.bringToFront();
+  await chat.locator("#prompt").click();
+  await chat.keyboard.press("Control+Quote");
+  await chat.waitForTimeout(150);
+  assert.equal(await menuState(chat), "false", "Ctrl+' no longer opens the menu");
+  await chat.keyboard.press("Control+Alt+KeyK");
+  await chat.keyboard.press("3");
+  await chat.locator('.stage[data-attack="slap"]').waitFor();
+  assert.equal(await chat.locator("#prompt").inputValue(), "", "the 3 picked the attack and was not typed");
+  await waitGone(chat);
+
+  // A tab opened later reads the stored setting.
+  const fresh = await context.newPage();
+  await fresh.goto("https://claude.ai/new");
+  await waitAttr(fresh.locator(".launcher"), "aria-keyshortcuts", "Control+Alt+K");
+  await fresh.close();
+
+  // Turned off: no shortcut, keys reach the page.
+  await info.bringToFront();
+  await info.locator("#sc-off").click();
+  assert.equal(await current.innerText(), "Off");
+  assert.ok(await info.locator("#kb-help").isHidden());
+  assert.ok(await info.locator("#sc-off").isDisabled());
+  assert.deepEqual(await stored(info), { shortcut: "off" });
+  await waitAttr(launcher, "aria-keyshortcuts", null);
+  await chat.bringToFront();
+  await chat.locator("#prompt").click();
+  const before = (await chat.evaluate(() => (window as any).pageKeydowns)) as number;
+  await chat.keyboard.press("Control+Alt+KeyK");
+  await chat.keyboard.press("Control+Quote");
+  await chat.waitForTimeout(650);
+  assert.deepEqual(await companionCensus(chat), IDLE);
+  assert.ok(((await chat.evaluate(() => (window as any).pageKeydowns)) as number) >= before + 2, "keys pass through to the page");
+
+  // Reset: back to the default, nothing stored.
+  await info.bringToFront();
+  await info.locator("#sc-reset").click();
+  assert.equal(await current.innerText(), "Ctrl+'");
+  assert.deepEqual(await stored(info), {});
+  await waitAttr(launcher, "aria-keyshortcuts", "Control+'");
+  await chat.bringToFront();
+  await chat.keyboard.press("Control+Quote");
+  await chat.locator(".stage").waitFor({ timeout: 2000 }); // no digit: random attack
+  await waitGone(chat);
+  await info.close();
+  await chat.close();
 });
 
 test("info screen shows the independent-product disclaimer and the configured sites", async () => {

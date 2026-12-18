@@ -128,9 +128,10 @@ not a test result. Per-app checks are still needed for apps that set
   Settings. **[read]**
   https://developer.apple.com/documentation/safariservices/managing-safari-web-extension-permissions
 
-Fit with this codebase: good. The content script uses no extension APIs and
-there is no background script, so the points where Safari differs from Chrome
-are not touched. Apple makes no statement that content scripts behave
+Fit with this codebase: good. There is no background script, and the only
+extension API is `storage.local`, used to read and save the keyboard-shortcut
+setting. Whether Safari's `storage.local` and `storage.onChanged` behave as in
+Chrome was not checked **[unverified]**. Apple makes no statement that content scripts behave
 identically to Chrome's **[unverified]**, so it needs testing on a device.
 
 Scope limit: this covers AI **websites opened in Safari** only. It does
@@ -181,7 +182,7 @@ and https://blog.mozilla.org/addons/2024/07/10/manifest-v3-updates-landed-in-fir
 An MV3 submission needs `browser_specific_settings.gecko.id`. **[extract]**
 https://extensionworkshop.com/documentation/develop/extensions-and-the-add-on-id/
 
-Since the content script needs no extension APIs and no background script,
+Since the content script needs only the storage API and no background script,
 this is mostly a second manifest plus testing. It is the cheapest way to put
 the real overlay on AI **websites** on an Android phone.
 
