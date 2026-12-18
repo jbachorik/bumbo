@@ -1,2 +1,210 @@
-# bumbo
-Beat a bot
+# Bumbo: beat a bot
+
+A small entertainment overlay for AI chat websites. When an assistant gives you
+a frustrating answer, click the Bumbo button, clobber an original cartoon robot
+with a punch, kick, slap or uppercut, close it, and get back to your
+conversation.
+
+Bumbo is an independent parody product. It is **not affiliated with, endorsed
+by, or sponsored by any AI provider**. It is not a chatbot, not a game, and it
+never reads or changes what an assistant says.
+
+## What is in this repository
+
+| Part | Status |
+| --- | --- |
+| Chromium Manifest V3 extension (`dist/extension`) | Implemented; tested in headless Chromium against local mock pages served on the real hostnames. **Not tested on the live sites** (see [Compatibility](#compatibility)). |
+| Mobile-browser demo (`dist/demo`) | Implemented and tested with touch emulation at phone sizes. It is a local mock chat page. It does **not** inject anything into native mobile AI apps. |
+| Native mobile integration | Investigated only: [docs/MOBILE_FEASIBILITY.md](docs/MOBILE_FEASIBILITY.md). Nothing native was built or tested. |
+
+## Build and run
+
+Requires Node.js 22.18 or newer (the scripts and tests are TypeScript run by
+Node's built-in type stripping) and npm.
+
+```sh
+npm install
+npm run build        # writes dist/extension and dist/demo
+npm run demo         # builds, then serves the demo on http://localhost:5173/
+npm test             # typecheck + unit tests + browser tests
+```
+
+`npm run demo` binds all interfaces and prints the LAN address, so a phone on
+the same network can open the demo in its browser. Set `PORT` to change the
+port. The browser tests need Playwright's Chromium (`npx playwright install
+chromium` if it is not already present).
+
+### Load the unpacked extension
+
+1. Run `npm run build`.
+2. Open `chrome://extensions` in Chrome, Edge, Brave or another Chromium browser.
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and choose the `dist/extension` directory.
+5. Open one of the supported sites. A small round button appears near the
+   lower right. Click it. The toolbar icon opens the info screen with the
+   independent-product disclaimer.
+
+## How it behaves
+
+- **Launcher.** A 44 px round button, fixed near the lower-right corner,
+  semi-transparent until hovered or focused. Nothing else exists on the page
+  until you click it.
+- **Overlay.** A modal layer over the page with the character, four labelled
+  attack buttons, and a close button. Tapping the character throws a random
+  attack.
+- **Keyboard.** `1` punch, `2` kick, `3` slap, `4` uppercut, `Esc` closes,
+  `Tab` cycles the five controls. While the overlay is open, key presses are
+  not passed to the page behind it.
+- **Closing.** The × button or `Esc` removes the overlay's DOM, cancels its
+  animations and timers, removes its key listener, and returns focus to where
+  it was. Only the launcher remains.
+- **Reduced motion.** With `prefers-reduced-motion: reduce`, attacks play as a
+  short static pose: the weapon and the impact burst fade in at the point of
+  contact and the face changes. There is no travel, spin, shake or idle bob.
+- **Reactions.** The speech-bubble lines are a fixed list in
+  `src/engine/reactions.ts`. The overlay states that they are canned jokes and
+  not output from any real AI.
+
+### Attacks triggered during another attack
+
+The policy is "land every hit, then cancel into the next", implemented in
+`src/engine/sequencer.ts`:
+
+| When the new input arrives | What happens |
+| --- | --- |
+| Nothing is playing | The attack starts immediately. |
+| Before the current attack's impact (anticipation) | The input is buffered. The buffer holds one attack; a newer input replaces it. The current hit lands, and 90 ms later the buffered attack starts. |
+| After the impact (recoil or recovery) | The current attack is interrupted and the new one starts immediately. |
+
+So mashing produces a steady chain of impacts with a combo counter, at most
+one attack is ever pending, and nothing keeps playing for long after you stop.
+
+## Project structure
+
+```
+src/engine/            reusable, browser-agnostic component (no extension APIs)
+  art.ts               original SVG artwork: character, weapons, burst, badge
+  attacks.ts           attack definitions: labels, keys, timing, keyframes
+  sequencer.ts         queue/interrupt policy and combo counter (no DOM)
+  reactions.ts         canned one-liners
+  stage.ts             character + animation engine (Web Animations API)
+  companion.ts         launcher + overlay dialog, input handling, cleanup
+  styles.ts            all CSS, applied inside a shadow root
+  dom.ts               createElement helpers (no innerHTML)
+src/extension/
+  sites.ts             supported-site configuration (single source of truth)
+  content.ts           content script: mounts the companion, re-attaches it
+  info.template.html   info/settings screen with the disclaimer
+src/demo/              mock chat page that mounts the same companion
+scripts/
+  build.ts             esbuild bundling; generates manifest.json and info.html
+  manifest.ts          manifest built from sites.ts
+  serve.ts             static server for the demo
+  make-icons.ts        renders the PNG icons from the in-code artwork
+tests/unit/            sequencer policy, manifest, site config, attack data
+tests/e2e/             Playwright: demo page and the loaded extension
+docs/MOBILE_FEASIBILITY.md
+ASSETS.md              asset sources and licences
+```
+
+To add or change a supported site, edit `src/extension/sites.ts` and rebuild.
+The manifest's match patterns and the info screen's list are generated from it.
+
+### Other browsers
+
+The content script and the info page use no `chrome.*` API at all, so the only
+Chromium-specific file is the generated manifest. A Firefox or Safari build
+would need its own manifest (and, for Safari, a containing app). **Neither is
+implemented or tested**, and neither is claimed as supported.
+
+## Permissions and privacy
+
+The generated manifest has no `permissions`, no `host_permissions`, no
+background service worker and no web-accessible resources. Its only capability
+is one content script on the hosts in `sites.ts`, top frame only. Chrome
+documents that content-script `matches` are what grant that host access
+([content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)).
+
+The content script:
+
+- does not read page text. Its only observation of the page is a
+  `MutationObserver` on the direct child lists of `<html>` and `<body>`
+  (no subtree, no text), used to put the launcher back if the page removes it;
+- makes no network requests, and the bundle contains no `fetch`,
+  `XMLHttpRequest`, `WebSocket`, storage or cookie access (asserted by a test);
+- stores nothing.
+
+## Compatibility
+
+"Implemented" means the code targets it. "Verified" means it was actually
+exercised, and says how.
+
+| Target | Implemented | Verified | Notes |
+| --- | --- | --- | --- |
+| Chromium desktop, MV3 extension | Yes | Yes, Playwright Chromium 1.63 (headless), extension loaded unpacked | Not run by hand in branded Chrome or Edge. |
+| ChatGPT, `chatgpt.com` | Yes | **Mock only** | See below. |
+| Claude, `claude.ai` | Yes | **Mock only** | |
+| Gemini, `gemini.google.com` | Yes | **Mock only** | |
+| Grok, `grok.com` | Yes | **Mock only** | Grok inside `x.com` is not covered, on purpose: it would put the launcher on all of X. |
+| DeepSeek, `chat.deepseek.com` | Yes | **Mock only** | |
+| Meta AI, `www.meta.ai`, `meta.ai` | Yes | **Mock only** | |
+| Mobile browser demo (touch, 320 to 375 px wide, landscape) | Yes | Yes, Chromium touch/mobile emulation | Not run on a physical phone. |
+| Firefox (desktop or Android) | No | No | |
+| Safari (macOS or iOS) | No | No | Needs Xcode and a containing app. |
+| Android native overlay app | No | No | No Android SDK, emulator or device was available. |
+| iOS native apps | No | No | No public API for it; see the feasibility document. |
+
+**Mock only.** The environment this was built in blocks all six services at
+the network level, so none of the live sites could be opened. The browser
+tests instead load the real built extension and answer requests for each
+real hostname with a local mock chat page that has hostile page CSS, a strict
+Content-Security-Policy (`style-src 'self'`, no inline) and Trusted Types
+enforcement. That verifies manifest matching, injection, style isolation,
+behaviour under CSP, and that the page stays usable. It does **not** verify
+anything about the live sites' actual markup, scripts, layout or headers.
+Before publishing, load the unpacked extension and check each site by hand.
+
+**Domains.** The hostnames come from each provider's own pages; they could not
+be re-checked live from here.
+[ChatGPT](https://help.openai.com/en/articles/12677804-what-is-chatgpt-faq),
+[Claude](https://support.claude.com/en/articles/8114491-what-is-claude),
+[Gemini](https://support.google.com/gemini/answer/13275745),
+[Grok](https://x.ai/legal/faq),
+[DeepSeek](https://cdn.deepseek.com/policies/en-US/cookies-policy.html)
+(its cookie policy names `chat.deepseek.com`; no official "go to" help page was
+found),
+[Meta AI](https://www.meta.com/help/artificial-intelligence/943942350800511/).
+Only the Claude pages were read in full; the others were confirmed from search
+extracts of the official page. Whether `meta.ai` redirects to `www.meta.ai` is
+unconfirmed, so both are matched.
+
+## Test report
+
+Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (strict TypeScript) | Pass |
+| `npm run build` (extension and demo) | Pass |
+| Unit tests (11): sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 11 pass |
+| Browser tests on the demo (11): closed state; each attack is distinct and goes through scared, hit, dizzy, sorry; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid clicks; keyboard and focus; 25 open/close cycles including mid-attack with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets and no overflow; no extra requests | 11 pass |
+| Browser tests on the loaded extension (11): seven mocked hostnames; survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own; disclaimer present | 11 pass |
+| Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |
+
+Known limitations:
+
+- No live-site verification (above). The likeliest real-world issues are the
+  launcher overlapping a site's own button, and sites that handle key events
+  in ways the mock does not.
+- The launcher position is fixed and cannot be moved or hidden per site.
+- No sound.
+- Mouse, keyboard and touch were driven by automation, not by hand, and not on
+  physical touch hardware.
+- Screen-reader output (the dialog label and the live region) was not checked
+  with a real screen reader.
+- Product names in the listing are descriptive use; get a legal review of the
+  store listing before publishing.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Asset and dependency licences: [ASSETS.md](ASSETS.md).
