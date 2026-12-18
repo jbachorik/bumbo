@@ -1,5 +1,9 @@
 import { allMatchPatterns } from "../src/extension/sites.ts";
 
+/** Project website (GitHub Pages, built into dist/site). Linked from the manifest, the info page and the AMO listing. */
+export const HOMEPAGE_URL = "https://bumbo.dev/";
+export const PRIVACY_URL = `${HOMEPAGE_URL}privacy/`;
+
 /**
  * Builds the Chromium MV3 manifest from the site configuration.
  *
@@ -19,6 +23,7 @@ export function buildManifest(version: string): Record<string, unknown> {
     description:
       "A cartoon bot to comically clobber when an AI chat annoys you. Independent parody; not affiliated with any AI provider.",
     icons: { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+    homepage_url: HOMEPAGE_URL,
     permissions: ["storage"],
     action: { default_title: "Bumbo: info", default_popup: "info.html" },
     options_ui: { page: "info.html", open_in_tab: true },
@@ -34,10 +39,12 @@ export function buildManifest(version: string): Record<string, unknown> {
 }
 
 /**
- * Add-on ID for Firefox. AMO requires one for Manifest V3 and it cannot be
- * changed after the first signed upload, so settle it before submitting.
+ * Add-on ID for Firefox. AMO requires one for Manifest V3. Firefox uses it to
+ * deliver updates and to tie stored data (the shortcut setting) to the add-on,
+ * so it must stay the same once a version has been signed. Any email-shaped
+ * string is valid; it matches the project domain only for tidiness.
  */
-export const FIREFOX_ADDON_ID = "bumbo@jbachorik.github.io";
+export const FIREFOX_ADDON_ID = "bumbo@bumbo.dev";
 
 /**
  * Minimum versions. Two things set the floor:

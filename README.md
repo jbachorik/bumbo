@@ -100,8 +100,8 @@ upload the tagged commit as readable source, because `content.js` is bundled
 and minified.
 
 `src/extension/amo-metadata.json` holds the listing data sent with a listed
-submission: summary, category (`games-entertainment`), licence (`MIT`) and
-build notes for reviewers. web-ext requires this file for the first listed
+submission: summary, homepage (`https://bumbo.dev/`), category
+(`games-entertainment`), licence (`MIT`) and build notes for reviewers. web-ext requires this file for the first listed
 version
 ([web-ext command reference](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/)).
 Review it before the first listed release.
@@ -258,6 +258,7 @@ src/extension/
   info.ts              info page script: shortcut recorder, turn off, reset
   amo-metadata.json    listing data for a listed AMO submission (not shipped)
 src/demo/              mock chat page that mounts the same companion
+src/site/              bumbo.dev: landing page, privacy policy (built to dist/site with the demo)
 .github/workflows/     ci.yml (checks on every PR), release.yml (zips on a version tag)
 quickstart.sh          install + build + serve the demo, in one command
 scripts/
@@ -294,8 +295,11 @@ manifest that adds `browser_specific_settings` (`scripts/manifest.ts`):
 
 - `gecko.id`: AMO requires an ID for Manifest V3
   ([Extension Workshop](https://extensionworkshop.com/documentation/develop/extensions-and-the-add-on-id/)).
-  The value is `FIREFOX_ADDON_ID`. It cannot be changed after the first signed
-  upload, so confirm it before submitting.
+  The value is `FIREFOX_ADDON_ID`, `bumbo@bumbo.dev`. Any email-shaped string
+  is valid; it does not have to be an address you own
+  ([MDN](https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings)).
+  Firefox uses it to deliver updates and to tie stored data to the add-on, so
+  keep it unchanged once a version has been signed.
 - `gecko.data_collection_permissions: { required: ["none"] }`: required for
   new extensions since 2025-11-03
   ([Mozilla Add-ons blog](https://blog.mozilla.org/addons/2025/10/23/data-collection-consent-changes-for-new-firefox-extensions/),
@@ -308,6 +312,34 @@ manifest that adds `browser_specific_settings` (`scripts/manifest.ts`):
   Before 127 the script would not run until the user enabled each site.
 
 **Safari** would need a containing app built with Xcode. Not implemented.
+
+## Website (bumbo.dev)
+
+`npm run build` also writes `dist/site`: a landing page, the privacy policy
+at `privacy/` and the playable demo at `demo/`. All links are relative, so
+the same files also work at the project URL (`https://<user>.github.io/bumbo/`).
+
+GitHub Pages publishes the `gh_pages` branch (Settings → Pages → *Deploy from
+a branch*, `gh_pages`, `/ (root)`) with the custom domain `bumbo.dev`. The
+workflow `.github/workflows/pages.yml` runs on every push to `main`: it builds
+the site and commits `dist/site` to `gh_pages` as a normal commit (no force
+push). The build writes `CNAME` (`bumbo.dev`), so the custom domain survives
+every deploy, and `.nojekyll`, so the files are served as they are.
+
+The workflow leaves `.github/` on `gh_pages` alone: the token a workflow gets
+has no `workflows` permission
+([available permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)),
+so GitHub refuses a push from it that changes or deletes workflow files.
+
+`.dev` is on the browsers' HSTS preload list as a whole top-level domain, so
+the site is only ever reached over HTTPS; keep *Enforce HTTPS* ticked
+([Chromium's list](https://github.com/chromium/chromium/blob/main/net/http/transport_security_state_static.json):
+`{ "name": "dev", … "mode": "force-https", "include_subdomains": true }`).
+
+The privacy policy URL goes into each store's dashboard by hand: the Chrome
+Web Store's *Privacy* tab and AMO's *Privacy Policy* field (AMO takes the
+policy text, not a URL; its API sets it through a separate endpoint, not the
+listing metadata that web-ext sends).
 
 ## Permissions and privacy
 
@@ -392,11 +424,12 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` (strict TypeScript) | Pass |
-| `npm run build` (extension and demo) | Pass |
-| Unit tests (24): shortcut matching is exact on modifiers, labels per platform, the recorder waits through modifiers and refuses combinations without Ctrl/Alt/Cmd, malformed stored values fall back to the default; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest asks only for `storage`, site patterns are narrow, attack data is coherent | 24 pass |
+| `npm run build` (extension, demo and website) | Pass |
+| Unit tests (25): manifest `homepage_url`, Firefox ID and AMO listing homepage all on bumbo.dev; shortcut matching is exact on modifiers, labels per platform, the recorder waits through modifiers and refuses combinations without Ctrl/Alt/Cmd, malformed stored values fall back to the default; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest asks only for `storage`, site patterns are narrow, attack data is coherent | 25 pass |
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
 | Browser tests on the demo (15): idle state; radial geometry (80 px ring, 44 px icons, no overlap, hover label); the menu is hidden on the same frame an attack starts; each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid hits (12 reopen-and-click, 28 key presses); keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~750 ms), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow and typing mid-animation; no extra requests | 15 pass |
 | Browser tests on the loaded extension (12): info page in the extension records a new shortcut (`Esc` cancels, a key without Ctrl/Alt/Cmd is refused), turns it off and resets it, and an open chat tab follows each change at once while a newly opened tab reads the stored value; seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own, and the content bundle's only extension API use is reading and watching the setting; disclaimer present | 12 pass |
+| Browser tests on the website (5): `CNAME` is `bumbo.dev` and `.nojekyll` is present; every page and relative link resolves with only same-origin requests, both at the site root and under a `/bumbo/` project path; canonical URLs and the disclaimer, site list and privacy statements are present; the demo plays from the site on a 320 px phone with no horizontal overflow | 5 pass |
 | Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |
 
 Known limitations:
