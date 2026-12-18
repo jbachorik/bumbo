@@ -3,7 +3,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SUPPORTED_SITES } from "../src/extension/sites.ts";
-import { HOMEPAGE_URL, PRIVACY_URL, buildFirefoxManifest, buildManifest } from "./manifest.ts";
+import { HOMEPAGE_URL, PRIVACY_URL, SITE_URL, buildFirefoxManifest, buildManifest } from "./manifest.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
@@ -31,6 +31,7 @@ const fill = (html: string): string =>
     .replace("<!--SITES-->", sites)
     .replaceAll("<!--VERSION-->", esc(pkg.version))
     .replaceAll("<!--HOMEPAGE-->", esc(HOMEPAGE_URL))
+    .replaceAll("<!--SITE-->", esc(SITE_URL))
     .replaceAll("<!--PRIVACY-->", esc(PRIVACY_URL));
 const info = fill(await readFile(join(root, "src/extension/info.template.html"), "utf8"));
 await writeFile(join(ext, "info.html"), info);
@@ -54,9 +55,9 @@ await writeFile(join(site, "privacy", "index.html"), fill(await readFile(join(ro
 await cp(join(root, "src/site/site.css"), join(site, "site.css"));
 await cp(join(root, "assets/icons"), join(site, "icons"), { recursive: true });
 await cp(demo, join(site, "demo"), { recursive: true });
-// Pages publishes the gh_pages branch: CNAME keeps the custom domain set on
-// every deploy, and .nojekyll serves the files as they are.
-await writeFile(join(site, "CNAME"), new URL(HOMEPAGE_URL).host + "\n");
+// Pages publishes the gh_pages branch; .nojekyll serves the files as they are.
+// No CNAME file: the site stays on github.io, and bumbo.dev redirects to it.
+// (A CNAME would make github.io redirect to bumbo.dev, which would loop.)
 await writeFile(join(site, ".nojekyll"), "");
 
 console.log("built dist/extension, dist/firefox, dist/demo and dist/site");
