@@ -13,3 +13,13 @@ kbd { font: inherit; font-weight: 700; padding: 0 5px; border: 1.5px solid #161b
 .sites code { font-size: 12px; color: #4a5170; }
 footer { margin-top: 16px; font-size: 12px; color: #4a5170; }
 .nw { white-space: nowrap; }
+.sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sc-buttons { display: inline-flex; gap: 6px; }
+button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1.5px solid #161b2e; border-radius: 8px; background: #ffd84d; color: #161b2e; cursor: pointer; }
+button:disabled { background: #eee; color: #7a7f93; border-color: #b9bccb; cursor: default; }
+button[aria-pressed="true"] { background: #161b2e; color: #fff; }
+button:focus-visible { outline: 3px solid #3b6cff; outline-offset: 2px; }
+.sc-off { font-style: italic; color: #4a5170; }
+.sc-status { min-height: 1.45em; }
+.sc-status.err { color: #b3261e; }
+.sc-note { font-size: 12px; color: #4a5170; }

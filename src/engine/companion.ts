@@ -6,19 +6,22 @@
  * Behaviour:
  *  - Clicking the launcher fans the four attack icons out around it. Clicking
  *    it again, clicking anywhere else on the page, or Escape folds them back.
- *  - Picking an attack shows the character over the page on a transparent,
- *    click-through layer. The page stays fully usable meanwhile.
+ *  - Picking an attack folds the menu at once (no transition) and shows the
+ *    character over the page on a transparent, click-through layer. The page
+ *    stays fully usable meanwhile. Another attack: open the menu again, or
+ *    press 1-4 while focus is still on the launcher.
  *  - When the last attack has played out, the character lingers briefly,
- *    fades and is removed, and the menu folds back. Nothing needs closing.
+ *    fades and is removed. Nothing needs closing.
  *  - Escape removes everything at once.
- *  - Ctrl+' (see shortcut.ts) does the same from the keyboard without moving
- *    focus out of the page: it fans the menu out, and a 1-4 key pressed
- *    within half a second picks the attack instead of being typed. With no
- *    key, a random attack plays; any other key cancels.
+ *  - The keyboard shortcut (Ctrl+' by default, see shortcut.ts) does the same
+ *    without moving focus out of the page: it fans the menu out, and a 1-4
+ *    key pressed within 750 ms picks the attack instead of being
+ *    typed. With no key, a random attack plays; any other key cancels.
  *
  * Lifecycle guarantees:
  *  - While idle only the launcher and the folded menu exist. The only page
- *    listener is the shortcut's keydown, which ignores every other key.
+ *    listener is the shortcut's keydown, which ignores every other key; with
+ *    the shortcut turned off there is none.
  *  - The character layer is built on the first attack and fully disposed
  *    (timers, animations, DOM) when it goes away.
  *  - It never reads page content and makes no network requests.
@@ -26,7 +29,16 @@
 import { createBadge, createWeapon } from "./art.ts";
 import { ATTACKS, attackByKey, type AttackDef, type AttackId } from "./attacks.ts";
 import { h } from "./dom.ts";
-import { ARM_MS, MODIFIER_KEYS, SHORTCUT, isShortcut } from "./shortcut.ts";
+import {
+  ARM_MS,
+  DEFAULT_SHORTCUT,
+  MODIFIER_KEYS,
+  isMacPlatform,
+  matchesShortcut,
+  shortcutAria,
+  shortcutLabel,
+  type ShortcutSetting,
+} from "./shortcut.ts";
 import { createStage, type Stage } from "./stage.ts";
 import { CSS } from "./styles.ts";
 
@@ -59,10 +71,17 @@ export interface Companion {
   attack(id: AttackId): void;
   /** Remove the character and fold the menu immediately. */
   dismiss(): void;
+  /** Change the keyboard shortcut; null turns it off. */
+  setShortcut(s: ShortcutSetting): void;
   destroy(): void;
 }
 
-export function mountCompanion(doc: Document): Companion {
+export interface CompanionOptions {
+  /** Initial keyboard shortcut; null for none. Default: DEFAULT_SHORTCUT. */
+  readonly shortcut?: ShortcutSetting;
+}
+
+export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Companion {
   const view = doc.defaultView;
   if (!view) throw new Error("mountCompanion needs a document with a window");
   const win: Window & typeof globalThis = view;
@@ -98,8 +117,6 @@ export function mountCompanion(doc: Document): Companion {
       "aria-haspopup": "menu",
       "aria-expanded": "false",
       "aria-controls": "bumbo-attacks",
-      "aria-keyshortcuts": SHORTCUT.aria,
-      title: `Bumbo (${SHORTCUT.label}, then 1-4)`,
     },
     createBadge(doc),
   );
@@ -153,7 +170,7 @@ export function mountCompanion(doc: Document): Companion {
       // No choice made in time: surprise attack.
       const pick = ATTACKS[Math.floor(Math.random() * ATTACKS.length)];
       disarm();
-      if (pick) press(pick);
+      if (pick) strike(pick);
     }, ARM_MS);
   }
 
@@ -165,9 +182,12 @@ export function mountCompanion(doc: Document): Companion {
     dock.removeAttribute("data-armed");
   }
 
-  function setMenu(open: boolean): void {
+  /** `snap` folds without the closing transition. */
+  function setMenu(open: boolean, snap = false): void {
     if (open === menuOpen) return;
     menuOpen = open;
+    if (snap) dock.setAttribute("data-snap", "");
+    else dock.removeAttribute("data-snap");
     dock.setAttribute("data-open", String(open));
     launcher.setAttribute("aria-expanded", String(open));
     if (!open) disarm();
@@ -181,15 +201,8 @@ export function mountCompanion(doc: Document): Companion {
     items[((i % n) + n) % n]?.focus({ preventScroll: true });
   }
 
-  /** A key picked the attack: flash its icon, then strike. */
-  function press(attack: AttackDef): void {
-    const item = items[ATTACKS.indexOf(attack)];
-    item?.classList.add("pressed");
-    win.setTimeout(() => item?.classList.remove("pressed"), 110);
-    strike(attack);
-  }
-
   function strike(attack: AttackDef): void {
+    setMenu(false, true);
     win.clearTimeout(hideTimer);
     hideTimer = undefined;
     if (fade) {
@@ -286,8 +299,10 @@ export function mountCompanion(doc: Document): Companion {
   // The shortcut works from anywhere on the page, so this one listener stays
   // installed. It acts on the shortcut itself and, while armed, on the next
   // non-modifier key; everything else passes through untouched.
+  let shortcut: ShortcutSetting = null;
+  const mac = isMacPlatform(win.navigator);
   const onShortcutKey = (e: KeyboardEvent): void => {
-    if (isShortcut(e)) {
+    if (shortcut && matchesShortcut(shortcut, e)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!e.repeat) {
@@ -302,9 +317,24 @@ export function mountCompanion(doc: Document): Companion {
     if (!attack) return; // any other key ends the wait and reaches the page as usual
     e.preventDefault();
     e.stopImmediatePropagation();
-    press(attack);
+    strike(attack);
   };
-  win.addEventListener("keydown", onShortcutKey, true);
+  function setShortcut(next: ShortcutSetting): void {
+    if (shortcut === null && next !== null) win.addEventListener("keydown", onShortcutKey, true);
+    if (shortcut !== null && next === null) {
+      win.removeEventListener("keydown", onShortcutKey, true);
+      disarm();
+    }
+    shortcut = next;
+    if (next) {
+      launcher.setAttribute("aria-keyshortcuts", shortcutAria(next));
+      launcher.title = `Bumbo (${shortcutLabel(next, mac)}, then 1-4)`;
+    } else {
+      launcher.removeAttribute("aria-keyshortcuts");
+      launcher.title = "Bumbo";
+    }
+  }
+  setShortcut(opts.shortcut === undefined ? DEFAULT_SHORTCUT : opts.shortcut);
 
   launcher.addEventListener("click", (e) => {
     if (menuOpen) {
@@ -322,7 +352,7 @@ export function mountCompanion(doc: Document): Companion {
     const attack = attackByKey(e.key);
     let handled = true;
     if (attack) {
-      if (!e.repeat) press(attack);
+      if (!e.repeat) strike(attack);
     } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
       setMenu(true);
       focusItem(index + 1);
@@ -365,9 +395,10 @@ export function mountCompanion(doc: Document): Companion {
       if (def) strike(def);
     },
     dismiss: teardown,
+    setShortcut,
     destroy() {
       teardown();
-      win.removeEventListener("keydown", onShortcutKey, true);
+      setShortcut(null);
       host.remove();
     },
   };

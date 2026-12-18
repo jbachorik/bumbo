@@ -18,6 +18,7 @@ await mkdir(demo, { recursive: true });
 const common = { bundle: true, format: "iife", target: "chrome111", minify: true, legalComments: "none", logLevel: "warning" } as const;
 await build({ ...common, entryPoints: [join(root, "src/extension/content.ts")], outfile: join(ext, "content.js") });
 await build({ ...common, entryPoints: [join(root, "src/demo/demo.ts")], outfile: join(demo, "demo.js") });
+await build({ ...common, entryPoints: [join(root, "src/extension/info.ts")], outfile: join(ext, "info.js") });
 
 await writeFile(join(ext, "manifest.json"), JSON.stringify(buildManifest(pkg.version), null, 2) + "\n");
 

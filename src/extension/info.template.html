@@ -29,7 +29,21 @@
       <li>Click it: four attack icons fan out around it. Pick one. Hover an icon to see its name.</li>
       <li>Bumbo pops up over the page, takes the hit and leaves by himself. The page stays usable the whole time; <kbd>Esc</kbd> makes him leave at once.</li>
     </ol>
-    <p>From the keyboard: press <span class="nw"><kbd>Ctrl</kbd>+<kbd>'</kbd></span> (Control on a Mac too), then <span class="nw"><kbd>1</kbd>–<kbd>4</kbd></span> within half a second, or nothing for a random attack. Your cursor stays where it was.</p>
+    <p id="kb-help">From the keyboard: press <span class="nw sc-keys"><kbd>Ctrl</kbd>+<kbd>'</kbd></span> (Control on a Mac too), then <span class="nw"><kbd>1</kbd>–<kbd>4</kbd></span> within ¾ of a second, or nothing for a random attack. Your cursor stays where it was.</p>
+  </section>
+
+  <section aria-labelledby="k">
+    <h2 id="k">Keyboard shortcut</h2>
+    <p class="sc-row">
+      <span id="sc-current" class="nw sc-keys" aria-live="polite"><kbd>Ctrl</kbd>+<kbd>'</kbd></span>
+      <span class="sc-buttons">
+        <button id="sc-change" type="button" aria-pressed="false">Change</button>
+        <button id="sc-off" type="button">Turn off</button>
+        <button id="sc-reset" type="button">Reset</button>
+      </span>
+    </p>
+    <p id="sc-status" class="sc-status" role="status"></p>
+    <p class="sc-note">Use Ctrl, Alt (Option) or Cmd with another key. Bumbo can't tell whether a combination is already used by your browser or a chat site; pick one that does nothing there. Changes apply to open tabs straight away.</p>
   </section>
 
   <section>
@@ -39,10 +53,11 @@
 
   <section>
     <h2>Privacy</h2>
-    <p>Bumbo does not read your conversations, does not change what any assistant says, makes no network requests, and stores nothing. It requests no extension permissions beyond running its script on the sites above.</p>
+    <p>Bumbo does not read your conversations, does not change what any assistant says, and makes no network requests. The only thing it stores is your keyboard-shortcut choice, in the browser's extension storage on this device (not synced). Besides running its script on the sites above, its only extension permission is <code>storage</code>, for that setting.</p>
   </section>
 
   <footer>Version <!--VERSION--> · MIT licensed</footer>
 </main>
+<script src="info.js"></script>
 </body>
 </html>

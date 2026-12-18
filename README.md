@@ -178,18 +178,21 @@ Things to know:
   80 px arc around it (above and to the left). Each icon's label ("Kick · 2")
   appears on hover or keyboard focus. Clicking the launcher again, clicking
   anywhere outside, or `Esc` folds the menu; the outside click still reaches
-  the page.
+  the page. Picking an attack hides the menu at once, with no closing
+  transition; to attack again, open it again (or press `1`–`4`, see below).
 - **Animation layer.** An attack plays on a full-viewport layer with a
   transparent background and `pointer-events: none`, so the chat stays visible
   and clickable and you can keep typing while the robot is hit. About 1.2 s
   after the last attack finishes, the robot fades out (240 ms) and the layer's
   DOM is removed. There is nothing to close.
-- **Keyboard.** With the menu open: `1` punch, `2` kick, `3` slap, `4`
-  uppercut, arrow keys / `Home` / `End` move between icons, `Enter` fires the
-  focused one. Those keys are not passed to the page. `Esc` stops everything:
+- **Keyboard.** While focus is on the launcher or an icon: `1` punch, `2`
+  kick, `3` slap, `4` uppercut, arrow keys / `Home` / `End` move between
+  icons, `Enter` fires the focused one. Picking folds the menu and moves focus
+  to the launcher, so `1`–`4` keep working for the next hit. Those keys are
+  not passed to the page. `Esc` stops everything:
   menu, animation and layer.
 - **Shortcut.** `Ctrl+'` (Control, also on a Mac) opens the menu from anywhere
-  on the page without moving the focus, and arms it for 500 ms:
+  on the page without moving the focus, and arms it for 750 ms:
   - a digit `1`–`4` in that window fires that attack and is not typed into the
     page;
   - no key in that window fires a random attack;
@@ -202,10 +205,17 @@ Things to know:
   [browserSets.ftl](https://github.com/mozilla-firefox/firefox/blob/main/browser/locales/en-US/browser/browserSets.ftl)
   binds no apostrophe key. Option+letter types characters on macOS and
   Ctrl+letter is used for text editing, so those were ruled out. The chat
-  sites' own shortcuts were **not** checked. The key is defined once, in
-  `src/engine/shortcut.ts`. The shortcut needs one `keydown` listener on the
-  page's window for as long as the companion is mounted; it reads only the key
-  code and modifier flags.
+  sites' own shortcuts were **not** checked.
+- **Changing the shortcut.** The extension's info page (toolbar popup and
+  options page) has a *Keyboard shortcut* section: **Change** records the
+  next key combination you press, **Turn off** disables it, **Reset** goes
+  back to `Ctrl+'`. A combination must include Ctrl, Alt (Option) or Cmd, so
+  it can never type into the chat; it is matched by physical key
+  (`KeyboardEvent.code`). Bumbo cannot know whether the browser or a site
+  already uses a combination, and the page says so. The setting is saved in
+  `storage.local` and open chat tabs switch to it at once. While a shortcut is
+  set there is one `keydown` listener on the page's window, which reads only
+  the key code and modifier flags; turned off, there is none.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, attacks play as a
   short static pose: the weapon and the impact burst fade in at the point of
   contact and the face changes. There is no travel, spin, shake or idle bob.
@@ -237,13 +247,15 @@ src/engine/            reusable, browser-agnostic component (no extension APIs)
   reactions.ts         canned one-liners
   stage.ts             character + animation engine (Web Animations API)
   companion.ts         launcher, radial menu, animation layer, input, cleanup
-  shortcut.ts          the Ctrl+' shortcut definition and arm window
+  shortcut.ts          shortcut model: default, matching, labels, recorder, stored-value parsing
   styles.ts            all CSS, applied inside a shadow root
   dom.ts               createElement helpers (no innerHTML)
 src/extension/
   sites.ts             supported-site configuration (single source of truth)
   content.ts           content script: mounts the companion, re-attaches it
+  settings.ts          the stored shortcut setting (storage.local read/write/watch)
   info.template.html   info/settings screen with the disclaimer
+  info.ts              info page script: shortcut recorder, turn off, reset
   amo-metadata.json    listing data for a listed AMO submission (not shipped)
 src/demo/              mock chat page that mounts the same companion
 .github/workflows/     ci.yml (checks on every PR), release.yml (zips on a version tag)
@@ -299,9 +311,18 @@ manifest that adds `browser_specific_settings` (`scripts/manifest.ts`):
 
 ## Permissions and privacy
 
-The generated manifest has no `permissions`, no `host_permissions`, no
-background service worker and no web-accessible resources. Its only capability
-is one content script on the hosts in `sites.ts`, top frame only. Chrome
+The generated manifest's only permission is `storage`, used for one value:
+the keyboard-shortcut setting. It has no `host_permissions`, no background
+service worker and no web-accessible resources. Its other capability is one
+content script on the hosts in `sites.ts`, top frame only.
+
+`storage` adds no install warning in either browser. Chromium's warning
+rules
+([chrome_permission_message_rules.cc](https://github.com/chromium/chromium/blob/main/chrome/common/extensions/permissions/chrome_permission_message_rules.cc))
+have no rule for `APIPermissionID::kStorage`. Firefox's permission prompt
+strings
+([extensionPermissions.ftl](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/locales/en-US/toolkit/global/extensionPermissions.ftl))
+have no `webext-perms-description-storage` entry. Chrome
 documents that content-script `matches` are what grant that host access
 ([content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)).
 
@@ -311,8 +332,13 @@ The content script:
   `MutationObserver` on the direct child lists of `<html>` and `<body>`
   (no subtree, no text), used to put the launcher back if the page removes it;
 - makes no network requests, and the bundle contains no `fetch`,
-  `XMLHttpRequest`, `WebSocket`, storage or cookie access (asserted by a test);
-- stores nothing.
+  `XMLHttpRequest`, `WebSocket`, web storage or cookie access (asserted by a
+  test);
+- uses exactly one extension API: it reads the shortcut setting from
+  `storage.local` and listens for changes to it (also asserted by a test, from
+  the built bundle). Only the info page writes that value;
+- stores nothing else. `storage.local` stays on the device, is not synced,
+  and is removed with the extension.
 
 ## Compatibility
 
@@ -367,10 +393,10 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | --- | --- |
 | `npm run typecheck` (strict TypeScript) | Pass |
 | `npm run build` (extension and demo) | Pass |
-| Unit tests (20): the Ctrl+' shortcut matcher accepts only Ctrl+' with no other modifier; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest has no permissions, site patterns are narrow, attack data is coherent | 20 pass |
+| Unit tests (24): shortcut matching is exact on modifiers, labels per platform, the recorder waits through modifiers and refuses combinations without Ctrl/Alt/Cmd, malformed stored values fall back to the default; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest asks only for `storage`, site patterns are narrow, attack data is coherent | 24 pass |
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
-| Browser tests on the demo (15): idle state; radial geometry (80 px ring, 44 px icons, no overlap, hover label); each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid clicks; keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~500 ms), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow and typing mid-animation; no extra requests | 15 pass |
-| Browser tests on the loaded extension (11): seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own; disclaimer present | 11 pass |
+| Browser tests on the demo (15): idle state; radial geometry (80 px ring, 44 px icons, no overlap, hover label); the menu is hidden on the same frame an attack starts; each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid hits (12 reopen-and-click, 28 key presses); keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~750 ms), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow and typing mid-animation; no extra requests | 15 pass |
+| Browser tests on the loaded extension (12): info page in the extension records a new shortcut (`Esc` cancels, a key without Ctrl/Alt/Cmd is refused), turns it off and resets it, and an open chat tab follows each change at once while a newly opened tab reads the stored value; seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own, and the content bundle's only extension API use is reading and watching the setting; disclaimer present | 12 pass |
 | Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |
 
 Known limitations:
