@@ -86,26 +86,44 @@ release workflow signs the Firefox build when two repository secrets exist:
 | `AMO_JWT_ISSUER` | "JWT issuer" from <https://addons.mozilla.org/developers/addon/api/key/> |
 | `AMO_JWT_SECRET` | "JWT secret" from the same page |
 
-With both set, the workflow runs `web-ext sign --channel unlisted` on
-`dist/firefox`, uploads the tagged commit as the readable source (AMO asks for
-it because `content.js` is bundled and minified), waits up to 20 minutes for
-AMO, and attaches `bumbo-firefox-<version>-signed.xpi` to the release. Without
-them the step is skipped with a notice and only the unsigned zip is published.
+Without them the step is skipped with a notice and only the unsigned zip is
+published. With both set, the repository variable `AMO_CHANNEL` picks what
+happens:
+
+| `AMO_CHANNEL` | What the workflow does | Result |
+| --- | --- | --- |
+| unset or `unlisted` | `web-ext sign --channel unlisted`, waits up to 20 minutes | `bumbo-firefox-<version>-signed.xpi` attached to the release, for self-distribution. Nothing appears on the public AMO site. |
+| `listed` | `web-ext sign --channel listed --amo-metadata src/extension/amo-metadata.json --approval-timeout 0`, after the GitHub release is published | The version is submitted for the public AMO listing and the step returns. Users get it from AMO once review passes. No signed file is attached to the release. |
+
+Any other value fails the run before anything is submitted. Both channels
+upload the tagged commit as readable source, because `content.js` is bundled
+and minified.
+
+`src/extension/amo-metadata.json` holds the listing data sent with a listed
+submission: summary, category (`games-entertainment`), licence (`MIT`) and
+build notes for reviewers. web-ext requires this file for the first listed
+version
+([web-ext command reference](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/)).
+Review it before the first listed release.
 
 Things to know before the first signed release:
 
 - **It submits to Mozilla.** The first run registers the add-on ID
   (`FIREFOX_ADDON_ID` in `scripts/manifest.ts`) to the AMO account that owns
   the credentials. That cannot be undone or renamed.
-- **Unlisted only.** The signed file is for self-distribution; nothing appears
-  on the public AMO site. A public listing needs listing metadata and human
-  review and is not automated here.
+- **Listed means public.** A listed submission goes to Mozilla's review and,
+  once approved, is installable by anyone from addons.mozilla.org.
 - **One submission per version.** AMO refuses a version number it has already
-  seen. Re-running the workflow for the same tag reuses the signed file
-  already attached to the release instead of submitting again.
-- **Untested.** No AMO credentials were available, so the signing step has
-  never run. The options used are those listed by `web-ext sign --help`
-  (web-ext 10.10).
+  seen. On the unlisted channel a re-run for the same tag reuses the signed
+  file already attached to the release. On the listed channel there is no such
+  file, so a re-run fails at the AMO step; the GitHub release is already
+  published by then and the Chrome Web Store step still runs.
+- **Untested.** No AMO credentials were available, so neither channel has ever
+  run. The options used are those listed by `web-ext sign --help` (web-ext
+  10.10), and web-ext's source confirms that an approval timeout of 0 skips
+  the wait. The metadata field names and the `games-entertainment` and `MIT`
+  values follow the AMO add-on API as used in public examples; they were not
+  checked against a live submission.
 
 #### Chrome Web Store upload (optional)
 
@@ -202,6 +220,7 @@ src/extension/
   sites.ts             supported-site configuration (single source of truth)
   content.ts           content script: mounts the companion, re-attaches it
   info.template.html   info/settings screen with the disclaimer
+  amo-metadata.json    listing data for a listed AMO submission (not shipped)
 src/demo/              mock chat page that mounts the same companion
 .github/workflows/     ci.yml (checks on every PR), release.yml (zips on a version tag)
 quickstart.sh          install + build + serve the demo, in one command

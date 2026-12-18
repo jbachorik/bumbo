@@ -4,11 +4,15 @@ name: Release
 # GitHub release with the zipped extensions. It can also be started by hand
 # for an existing tag.
 #
-# Firefox signing is optional. When the repository secrets AMO_JWT_ISSUER and
-# AMO_JWT_SECRET are set (API credentials from addons.mozilla.org), the
-# Firefox build is submitted to AMO on the "unlisted" channel and the signed
-# .xpi is attached to the release. Without them the step is skipped and only
-# the unsigned zip is published.
+# Firefox signing is optional. It runs when the repository secrets
+# AMO_JWT_ISSUER and AMO_JWT_SECRET are set (API credentials from
+# addons.mozilla.org); otherwise only the unsigned zip is published. The
+# repository variable AMO_CHANNEL picks the channel:
+#   unlisted (default)  signed for self-distribution; the signed .xpi is
+#                       attached to the release.
+#   listed              submitted for the public AMO listing with the metadata
+#                       in src/extension/amo-metadata.json. Review happens on
+#                       AMO afterwards, so no signed file is attached.
 #
 # The Chrome Web Store upload is optional too; see scripts/cws-upload.sh.
 on:
@@ -86,12 +90,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          AMO_CHANNEL: ${{ vars.AMO_CHANNEL }}
         run: |
           signed="bumbo-firefox-$VERSION-signed.xpi"
           echo "signed=$signed" >> "$GITHUB_OUTPUT"
+          channel=${AMO_CHANNEL:-unlisted}
+          if [ "$channel" != unlisted ] && [ "$channel" != listed ]; then
+            echo "::error::The AMO_CHANNEL variable must be 'unlisted' or 'listed', not '$channel'."
+            exit 1
+          fi
           if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
             echo "::notice::AMO_JWT_ISSUER / AMO_JWT_SECRET are not set; skipping Firefox signing."
             echo "mode=skip" >> "$GITHUB_OUTPUT"
+          elif [ "$channel" = listed ]; then
+            echo "mode=listed" >> "$GITHUB_OUTPUT"
           elif gh release download "$TAG" --pattern "$signed" --dir dist/release 2>/dev/null; then
             # AMO refuses a version number it has already seen, so a re-run
             # for the same tag reuses the file signed the first time.
@@ -126,6 +138,7 @@ jobs:
           mv "${xpis[0]}" "dist/release/${{ steps.amo.outputs.signed }}"
 
       - name: Publish the GitHub release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNED: ${{ steps.amo.outputs.signed }}
@@ -157,10 +170,34 @@ jobs:
               --title "Bumbo $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
           fi
 
+      # After the GitHub release, so an AMO problem cannot stop it. Listed
+      # versions wait for review on AMO, so the step submits and returns
+      # (--approval-timeout 0) and nothing is attached to the release. AMO
+      # refuses a version number it already has, so a re-run for the same tag
+      # fails here.
+      - name: Submit the Firefox build to AMO (listed)
+        if: steps.amo.outputs.mode == 'listed'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          git archive --format=zip --prefix="bumbo-$VERSION/" -o "$RUNNER_TEMP/bumbo-source-$VERSION.zip" HEAD
+          npx --yes web-ext@10 sign \
+            --source-dir dist/firefox \
+            --artifacts-dir "$RUNNER_TEMP/amo" \
+            --channel listed \
+            --amo-metadata src/extension/amo-metadata.json \
+            --upload-source-code "$RUNNER_TEMP/bumbo-source-$VERSION.zip" \
+            --approval-timeout 0 \
+            --no-input
+          echo "::notice::Submitted Bumbo $VERSION to AMO for listing. It becomes installable from AMO once review passes."
+
       # Last, so a store problem cannot stop the GitHub release. Skipped with
       # a notice unless all five CWS_* values are configured. Uploads a draft;
       # it is only submitted for review when the variable CWS_PUBLISH is true.
       - name: Upload to the Chrome Web Store
+        # Still runs if the AMO listing step above failed.
+        if: always() && steps.publish.outcome == 'success'
         env:
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
