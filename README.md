@@ -53,8 +53,31 @@ chromium` if it is not already present).
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
 typecheck, unit tests, the Firefox manifest lint, the quick start script, and
 the browser tests in Playwright's Chromium. A green run uploads
-`dist/extension` and `dist/firefox` as the `bumbo-dist` artifact. The browser
+the zipped extensions as the `bumbo-dist` artifact. The browser
 tests never contact the real AI sites, in CI or locally.
+
+### Packaging and releases
+
+```sh
+npm run package   # build, then write dist/release/
+```
+
+This writes `bumbo-chromium-<version>.zip`, `bumbo-firefox-<version>.zip` and
+`SHA256SUMS`. Each archive has `manifest.json` at its root. Needs the `zip`
+command.
+
+`.github/workflows/release.yml` publishes a GitHub release with those three
+files when a tag `v<version>` is pushed. The tag must equal `version` in
+`package.json`, or the run fails before building. It runs the same checks as
+CI first.
+
+```sh
+npm version patch          # bumps package.json and creates the tag
+git push --follow-tags
+```
+
+The Firefox archive is unsigned. Permanent installation in release Firefox
+needs signing through addons.mozilla.org, which this workflow does not do.
 
 ### Load the unpacked extension
 
@@ -118,12 +141,13 @@ src/extension/
   content.ts           content script: mounts the companion, re-attaches it
   info.template.html   info/settings screen with the disclaimer
 src/demo/              mock chat page that mounts the same companion
-.github/workflows/ci.yml   CI: typecheck, lint, unit and browser tests
+.github/workflows/     ci.yml (checks on every PR), release.yml (zips on a version tag)
 quickstart.sh          install + build + serve the demo, in one command
 scripts/
   build.ts             esbuild bundling; generates manifest.json and info.html
   manifest.ts          manifest built from sites.ts
   serve.ts             static server for the demo
+  package.sh           zips the built extensions into dist/release
   make-icons.ts        renders the PNG icons from the in-code artwork
 tests/unit/            sequencer policy, manifest, site config, attack data
 tests/e2e/             Playwright: demo page and the loaded extension

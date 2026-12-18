@@ -1,0 +1,91 @@
+name: Release
+
+# Push a tag like v0.1.0 (matching "version" in package.json) to publish a
+# GitHub release with the zipped extensions. It can also be started by hand
+# for an existing tag.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, e.g. v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, test, zip and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the release and upload its assets
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check that the tag matches package.json
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version (expected v$version)."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Typecheck and unit tests
+        run: npm run typecheck && npm run test:unit
+
+      - name: Lint the Firefox build
+        run: npm run lint:firefox
+
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Zip the extensions
+        run: npm run package
+
+      - name: Lint the Firefox archive
+        run: npx --yes addons-linter@10 "dist/release/bumbo-firefox-$VERSION.zip"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          Bumbo $VERSION.
+
+          - \`bumbo-chromium-$VERSION.zip\`: unzip, then load the folder from \`chrome://extensions\` (Developer mode, "Load unpacked").
+          - \`bumbo-firefox-$VERSION.zip\`: load from \`about:debugging#/runtime/this-firefox\` ("Load Temporary Add-on"). Not signed.
+          - \`SHA256SUMS\`: checksums of both archives.
+
+          Independent parody product; not affiliated with any AI provider.
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/*.zip dist/release/SHA256SUMS --clobber
+          else
+            gh release create "$TAG" dist/release/*.zip dist/release/SHA256SUMS \
+              --title "Bumbo $VERSION" --notes-file notes.md --verify-tag
+          fi
