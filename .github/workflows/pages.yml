@@ -1,8 +1,9 @@
 name: Website
 
-# Builds dist/site (landing page, privacy policy, demo) and publishes it with
-# GitHub Pages. One-time setup: Settings → Pages → Build and deployment →
-# Source: "GitHub Actions".
+# Builds dist/site (landing page, privacy policy, demo) and commits it to the
+# gh_pages branch, which GitHub Pages publishes at bumbo.dev (Settings → Pages:
+# "Deploy from a branch", gh_pages, / (root)). The build writes the CNAME file,
+# so the custom domain is kept on every deploy.
 
 on:
   push:
@@ -17,10 +18,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build the site
+  publish:
+    name: Build and publish the site
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write # push to gh_pages
     steps:
       - uses: actions/checkout@v7
 
@@ -37,21 +40,23 @@ jobs:
       - name: Build
         run: npm run build
 
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist/site
-
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Commit the site to gh_pages
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin gh_pages
+          git worktree add --detach "$RUNNER_TEMP/pages" FETCH_HEAD
+          cd "$RUNNER_TEMP/pages"
+          # Replace everything with the fresh build (hidden files included),
+          # except .github/: the workflow token has no "workflows" permission,
+          # so a push that changes or deletes workflow files would be refused.
+          git ls-files -z | grep -zv '^\.github/' | xargs -0 -r git rm -q --
+          cp -a "$GITHUB_WORKSPACE/dist/site/." .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Site unchanged; nothing to publish."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Publish site from ${GITHUB_SHA}"
+          git push origin HEAD:refs/heads/gh_pages

@@ -317,29 +317,24 @@ manifest that adds `browser_specific_settings` (`scripts/manifest.ts`):
 
 `npm run build` also writes `dist/site`: a landing page, the privacy policy
 at `privacy/` and the playable demo at `demo/`. All links are relative, so
-the same files work at a custom domain and at the project URL
-(`https://<user>.github.io/bumbo/`). The workflow
-`.github/workflows/pages.yml` publishes it on every push to `main`.
+the same files also work at the project URL (`https://<user>.github.io/bumbo/`).
 
-One-time setup, in the repository settings (it cannot be done from the
-workflow's own token):
+GitHub Pages publishes the `gh_pages` branch (Settings → Pages → *Deploy from
+a branch*, `gh_pages`, `/ (root)`) with the custom domain `bumbo.dev`. The
+workflow `.github/workflows/pages.yml` runs on every push to `main`: it builds
+the site and commits `dist/site` to `gh_pages` as a normal commit (no force
+push). The build writes `CNAME` (`bumbo.dev`), so the custom domain survives
+every deploy, and `.nojekyll`, so the files are served as they are.
 
-1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-   GitHub Pages on a **private** repository needs GitHub Pro, Team or
-   Enterprise; on GitHub Free the repository must be public
-   ([GitHub docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)).
-2. Point bumbo.dev at it. Either:
-   - **Custom domain (recommended).** Enter `bumbo.dev` under *Custom domain*,
-     add the DNS records GitHub lists, then tick *Enforce HTTPS*. The site is
-     then served at `https://bumbo.dev/` itself, so the links in the manifest
-     and listing (`https://bumbo.dev/`, `https://bumbo.dev/privacy/`) work as
-     they are.
-   - **Redirect.** Any redirect must keep the path, so that
-     `https://bumbo.dev/privacy/` lands on `…/bumbo/privacy/`. It must also be
-     served over HTTPS: `.dev` is on the browsers' HSTS preload list as a whole
-     top-level domain, so browsers never request `http://bumbo.dev`
-     ([Chromium's list](https://github.com/chromium/chromium/blob/main/net/http/transport_security_state_static.json):
-     `{ "name": "dev", … "mode": "force-https", "include_subdomains": true }`).
+The workflow leaves `.github/` on `gh_pages` alone: the token a workflow gets
+has no `workflows` permission
+([available permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)),
+so GitHub refuses a push from it that changes or deletes workflow files.
+
+`.dev` is on the browsers' HSTS preload list as a whole top-level domain, so
+the site is only ever reached over HTTPS; keep *Enforce HTTPS* ticked
+([Chromium's list](https://github.com/chromium/chromium/blob/main/net/http/transport_security_state_static.json):
+`{ "name": "dev", … "mode": "force-https", "include_subdomains": true }`).
 
 The privacy policy URL goes into each store's dashboard by hand: the Chrome
 Web Store's *Privacy* tab and AMO's *Privacy Policy* field (AMO takes the
@@ -434,7 +429,7 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
 | Browser tests on the demo (15): idle state; radial geometry (80 px ring, 44 px icons, no overlap, hover label); the menu is hidden on the same frame an attack starts; each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid hits (12 reopen-and-click, 28 key presses); keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~750 ms), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow and typing mid-animation; no extra requests | 15 pass |
 | Browser tests on the loaded extension (12): info page in the extension records a new shortcut (`Esc` cancels, a key without Ctrl/Alt/Cmd is refused), turns it off and resets it, and an open chat tab follows each change at once while a newly opened tab reads the stored value; seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own, and the content bundle's only extension API use is reading and watching the setting; disclaimer present | 12 pass |
-| Browser tests on the website (4): every page and relative link resolves with only same-origin requests, both at the site root and under a `/bumbo/` project path; canonical URLs and the disclaimer, site list and privacy statements are present; the demo plays from the site on a 320 px phone with no horizontal overflow | 4 pass |
+| Browser tests on the website (5): `CNAME` is `bumbo.dev` and `.nojekyll` is present; every page and relative link resolves with only same-origin requests, both at the site root and under a `/bumbo/` project path; canonical URLs and the disclaimer, site list and privacy statements are present; the demo plays from the site on a 320 px phone with no horizontal overflow | 5 pass |
 | Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |
 
 Known limitations:

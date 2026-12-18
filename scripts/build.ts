@@ -54,5 +54,9 @@ await writeFile(join(site, "privacy", "index.html"), fill(await readFile(join(ro
 await cp(join(root, "src/site/site.css"), join(site, "site.css"));
 await cp(join(root, "assets/icons"), join(site, "icons"), { recursive: true });
 await cp(demo, join(site, "demo"), { recursive: true });
+// Pages publishes the gh_pages branch: CNAME keeps the custom domain set on
+// every deploy, and .nojekyll serves the files as they are.
+await writeFile(join(site, "CNAME"), new URL(HOMEPAGE_URL).host + "\n");
+await writeFile(join(site, ".nojekyll"), "");
 
 console.log("built dist/extension, dist/firefox, dist/demo and dist/site");

@@ -4,7 +4,7 @@
  * at the root (custom domain) and under /bumbo/ (project URL).
  */
 import assert from "node:assert/strict";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -75,6 +75,11 @@ for (const where of ["root", "project subpath"] as const) {
     await page.close();
   });
 }
+
+test("gh_pages files: CNAME keeps the custom domain, .nojekyll skips Jekyll", async () => {
+  assert.equal(await readFile(join(site, "CNAME"), "utf8"), "bumbo.dev\n");
+  assert.equal(await readFile(join(site, ".nojekyll"), "utf8"), "");
+});
 
 test("landing page: disclaimer, sites, privacy summary; canonical URLs on bumbo.dev", async () => {
   const page = await browser.newPage();
