@@ -183,12 +183,16 @@ https://extensionworkshop.com/documentation/develop/extensions-and-the-add-on-id
 
 Since the content script needs no extension APIs and no background script,
 this is mostly a second manifest plus testing. It is the cheapest way to put
-the real overlay on AI **websites** on an Android phone. Not implemented.
+the real overlay on AI **websites** on an Android phone.
+
+Update: the manifest now exists (`dist/firefox`, with a `gecko_android`
+minimum of 142) and passes Mozilla's `addons-linter`. It has not been run in
+Firefox on desktop or Android, so this remains untested.
 
 ## Recommended order
 
 1. Verify the desktop extension by hand on the six live sites.
-2. Firefox manifest (desktop, then Android). Small, reuses everything.
+2. Run the Firefox build (manifest done, lint clean) on desktop, then Android.
 3. iOS Safari web extension with a containing app that holds the demo arena
    and the info screen. Needs a Mac, Xcode and a developer account.
 4. Android overlay prototype as designed above, on a real device, and a Play
