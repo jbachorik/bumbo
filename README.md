@@ -20,6 +20,18 @@ never reads or changes what an assistant says.
 
 ## Build and run
 
+Quick start, on macOS, Linux or WSL:
+
+```sh
+./quickstart.sh            # install, build, print load instructions, serve the demo
+./quickstart.sh --no-demo  # install and build only
+```
+
+It checks the Node.js version, installs dependencies if they are missing or
+older than the lockfile (without downloading a test browser), builds, and
+prints where the two extension builds are and how to load them. The same
+steps by hand:
+
 Requires Node.js 22.18 or newer (the scripts and tests are TypeScript run by
 Node's built-in type stripping) and npm.
 
@@ -98,6 +110,7 @@ src/extension/
   content.ts           content script: mounts the companion, re-attaches it
   info.template.html   info/settings screen with the disclaimer
 src/demo/              mock chat page that mounts the same companion
+quickstart.sh          install + build + serve the demo, in one command
 scripts/
   build.ts             esbuild bundling; generates manifest.json and info.html
   manifest.ts          manifest built from sites.ts
