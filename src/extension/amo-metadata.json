@@ -2,8 +2,13 @@
   "summary": {
     "en-US": "A cartoon bot to comically clobber when an AI chat annoys you. Independent parody; not affiliated with any AI provider."
   },
+  "homepage": {
+    "en-US": "https://bumbo.dev/"
+  },
   "categories": {
-    "firefox": ["games-entertainment"]
+    "firefox": [
+      "games-entertainment"
+    ]
   },
   "version": {
     "license": "MIT",

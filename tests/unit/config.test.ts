@@ -67,3 +67,17 @@ test("Firefox manifest adds only the Gecko block and declares no data collection
   assert.ok(Number.parseInt(bss.gecko.strict_min_version, 10) >= 127);
   assert.deepEqual(bss.gecko.data_collection_permissions, { required: ["none"] });
 });
+
+test("project links: manifest homepage, Firefox ID and AMO listing all point at bumbo.dev", async () => {
+  const { HOMEPAGE_URL, PRIVACY_URL, FIREFOX_ADDON_ID } = await import("../../scripts/manifest.ts");
+  assert.equal(HOMEPAGE_URL, "https://bumbo.dev/");
+  assert.equal(PRIVACY_URL, "https://bumbo.dev/privacy/");
+  assert.equal((buildManifest("1.2.3") as Record<string, unknown>).homepage_url, HOMEPAGE_URL);
+  // MDN: an email-shaped ID of at most 80 characters.
+  assert.equal(FIREFOX_ADDON_ID, "bumbo@bumbo.dev");
+  assert.match(FIREFOX_ADDON_ID, /^[a-zA-Z0-9-._]*@[a-zA-Z0-9-._]+$/);
+  assert.ok(FIREFOX_ADDON_ID.length <= 80);
+  const { readFile } = await import("node:fs/promises");
+  const amo = JSON.parse(await readFile(new URL("../../src/extension/amo-metadata.json", import.meta.url), "utf8"));
+  assert.deepEqual(amo.homepage, { "en-US": HOMEPAGE_URL });
+});
