@@ -42,12 +42,24 @@ async function demo(): Promise<Page> {
 /** Freezes every animation in the companion, so the screenshot shows the frame of impact. */
 async function freezeAtImpact(page: Page, attack: string): Promise<void> {
   await page.locator(".launcher").click();
+  // Pause in the page itself, in the microtask right after the stage switches
+  // to "recovery" (the impact frame). Pausing from the test side would lose a
+  // few hundred ms, by which time fast attacks have thrown the robot off screen.
+  const frozen = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const r = document.getElementById("bumbo-companion")!.shadowRoot!;
+        new MutationObserver((_, obs) => {
+          const stage = r.querySelector(".stage");
+          if (stage?.getAttribute("data-phase") !== "recovery") return;
+          for (const a of r.getAnimations()) a.pause();
+          obs.disconnect();
+          resolve();
+        }).observe(r, { subtree: true, attributes: true, attributeFilter: ["data-phase"] });
+      }),
+  );
   await page.locator(`.item[data-attack="${attack}"]`).click();
-  await page.locator('.stage[data-phase="recovery"]').waitFor();
-  await page.evaluate(() => {
-    const r = document.getElementById("bumbo-companion")!.shadowRoot!;
-    for (const a of r.getAnimations()) a.pause();
-  });
+  await frozen;
   await page.mouse.move(5, 5);
 }
 
@@ -71,7 +83,7 @@ async function freezeAtImpact(page: Page, attack: string): Promise<void> {
   await page.close();
 }
 // 3-4. Two attacks at the moment of impact.
-for (const [n, attack] of [[3, "punch"], [4, "uppercut"]] as const) {
+for (const [n, attack] of [[3, "punch"], [4, "reindeer"]] as const) {
   const page = await demo();
   await freezeAtImpact(page, attack);
   await page.screenshot({ path: join(shots, `${n}-${attack}-1280x800.png`) });

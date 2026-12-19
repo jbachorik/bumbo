@@ -61,7 +61,7 @@ test("store images have the exact sizes the stores ask for", async () => {
     "store/screenshots/1-launcher-1280x800.png": [1280, 800],
     "store/screenshots/2-menu-1280x800.png": [1280, 800],
     "store/screenshots/3-punch-1280x800.png": [1280, 800],
-    "store/screenshots/4-uppercut-1280x800.png": [1280, 800],
+    "store/screenshots/4-reindeer-1280x800.png": [1280, 800],
     "store/screenshots/5-info-1280x800.png": [1280, 800],
     "assets/icons/icon-16.png": [16, 16],
     "assets/icons/icon-32.png": [32, 32],
