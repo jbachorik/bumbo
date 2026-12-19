@@ -140,7 +140,7 @@ skipped with a notice unless all of these are configured:
 | Kind | Name | Value |
 | --- | --- | --- |
 | Secret | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` | OAuth client in a Google Cloud project with the Chrome Web Store API enabled |
-| Secret | `CWS_REFRESH_TOKEN` | Refresh token for the publisher account, with scope `https://www.googleapis.com/auth/chromewebstore` |
+| Secret | `CWS_REFRESH_TOKEN` | Refresh token for the publisher account, with scope `https://www.googleapis.com/auth/chromewebstore`. `scripts/cws-auth.sh` gets it and stores all three secrets; setup in [docs/PUBLISHING.md](docs/PUBLISHING.md) §1.6 |
 | Variable | `CWS_PUBLISHER_ID` | Publisher ID from the Developer Dashboard |
 | Variable | `CWS_EXTENSION_ID` | The item's ID |
 | Variable | `CWS_PUBLISH` (optional) | `true` to also submit the upload for review |
@@ -290,6 +290,7 @@ scripts/
   serve.ts             static server for the demo
   package.sh           zips the built extensions into dist/release
   cws-upload.sh        uploads the Chromium zip to the Chrome Web Store
+  cws-auth.sh          one-time: gets a CWS refresh token, stores the CWS_* secrets
   make-icons.ts        renders the PNG icons from the in-code artwork
 tests/unit/            sequencer policy, manifest, site config, attack data
 tests/e2e/             Playwright: demo page and the loaded extension

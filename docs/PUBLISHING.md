@@ -44,7 +44,10 @@ were checked directly in the repository.
    required to enable 2-step verification for their Google Account to
    publish or update an existing extension" ([using the API][cws-api]).
 4. On the dashboard's **Account** page set the **Publisher name** (required)
-   and add and **verify a contact email** (required). A physical address is
+   and add and **verify a contact email** (required). Error messages call
+   this page "Settings". Until the email
+   is verified, submitting any item fails with "You must verify the
+   publisher's contact email before you can publish any item". A physical address is
    needed only for "items that offer functionality to purchase items,
    additional features, or subscriptions", which Bumbo does not
    ([set up account][cws-account]).
@@ -63,13 +66,22 @@ first version of your extension in the Developer Dashboard and fill out the
 Store listing and Privacy tabs. After that, you can upload and publish new
 versions with the API" ([using the API][cws-api]).
 
-1. Build the zip from a clean checkout of the commit you will tag:
-   `npm ci && npm run package` → `dist/release/bumbo-chromium-<version>.zip`.
-   (Or download it from a GitHub release.)
+1. Use the zip from a GitHub release, so the store gets the same CI-built
+   file as the release: `gh release download v<version> --pattern
+   'bumbo-chromium-*.zip' --pattern SHA256SUMS`, then check it with
+   `grep chromium SHA256SUMS | shasum -a 256 -c -`. This is how 0.1.1 was
+   uploaded: release first, then the manual upload, and the API takes over
+   from the next version. (A local `npm ci && npm run package` also works.)
 2. Dashboard → **Add new item** → choose the zip → **Upload**
    ([publish][cws-publish]).
-3. Note the new item's **ID** (shown in the dashboard) for
-   `CWS_EXTENSION_ID` (§1.6).
+3. Note the new item's **ID** for `CWS_EXTENSION_ID`, and the **publisher
+   ID** for `CWS_PUBLISHER_ID` (§1.6). Both are in the dashboard's address
+   bar while you edit the item:
+   `…/devconsole/<publisher ID>/<item ID>/edit`.
+
+The dashboard cannot be automated: Chrome refuses to let extensions (browser
+automation included) read or click on Chrome Web Store pages ("The extensions
+gallery cannot be scripted"). Every dashboard step here is done by hand.
 4. Fill in the **Store listing**, **Privacy** and **Distribution** tabs
    ([publish][cws-publish]), as below.
 
@@ -87,6 +99,35 @@ versions with the API" ([using the API][cws-api]).
 | Small promo tile | 440x280, **optional**, but "Extensions that don't have a small promotional image will be shown after extensions that do" ([listing][cws-listing], [images][cws-images]) | `store/chrome/small-promo-440x280.png` |
 | Marquee promo tile | 1400x560, optional ([listing][cws-listing]) | `store/chrome/marquee-1400x560.png` |
 | Homepage / support URL | Optional ([listing][cws-listing]) | <https://bumbo.dev/>, <https://github.com/jbachorik/bumbo/issues> |
+
+**Verified homepage (Official URL).** To show `https://bumbo.dev/` as a
+verified site, the publishing Google account must own `bumbo.dev` in
+[Google Search Console](https://search.google.com/search-console). This was
+done on 2026-12-19 with a **Domain** property verified by DNS:
+
+1. Search Console → Add property → **Domain** → `bumbo.dev`. It offers a TXT
+   record (`google-site-verification=…` on `@`) or a CNAME record (a random
+   host pointing at `gv-….dv.googlehosted.com`). Either one is enough.
+2. Namecheap → Domain List → bumbo.dev → **Advanced DNS** → Host Records →
+   **Add New Record**, fill it in, then press the row's ✓. The new row can
+   end up under the list's collapsed "Show more" part, so expand it to see
+   the record.
+3. Check that the record is published before you press Verify:
+   `dig +short TXT bumbo.dev @dns1.registrar-servers.com` (or `CNAME
+   <host>.bumbo.dev`). Compare the zone serial
+   (`dig +short SOA bumbo.dev @dns1.registrar-servers.com`, third field)
+   with the time you saved the record. If the serial is older than your
+   change, Namecheap has not republished the zone.
+4. Search Console → **Verify**. Keep both DNS records: Google checks again
+   from time to time and drops the verification if they disappear.
+
+What happened the first time: the records were saved at about 14:37 UTC, but
+Namecheap kept serving the 10:45 UTC zone (serial `1797677117`) for about four
+hours. Switching from TXT to CNAME changed nothing. Namecheap support then
+republished the zone (serial `1797695706`), and verification passed at once.
+If the serial does not move within about 30 minutes, contact Namecheap
+support rather than retrying. Email forwarding was not the cause: its
+locked SPF TXT record on `@` and the custom TXT record are both served now.
 
 About the manifest icons: the manifest has 16, 32, 48 and 128 px icons
 (`scripts/manifest.ts`). The docs say "You should always provide a 128x128
@@ -121,13 +162,15 @@ Source: [privacy fields][cws-privacy]. Text to paste is in
   for each permission". Bumbo has exactly one, `storage`. The content-script
   `matches` list seven exact hosts (`src/extension/sites.ts`; no
   `host_permissions`, no wildcards; enforced by `tests/unit/config.test.ts`).
-  Whether the dashboard asks for a separate host justification for content
-  scripts is not stated on the page **(unverified)**. LISTING.md has text
-  ready in case it does.
-- **Remote code**: answer "No, I am not using remote code". Under MV3 "the
-  full functionality of an extension must be easily discernible from its
-  submitted code" ([MV3 requirements][cws-mv3]). Bumbo ships all its code in
-  the package and makes no network requests.
+  The dashboard does treat these content-script hosts as host permissions:
+  it shows a host-permission review warning for them (§1.5). If it asks for
+  a host justification, paste the text from LISTING.md.
+- **Remote code**: if asked, answer "No, I am not using remote code". Under
+  MV3 "the full functionality of an extension must be easily discernible
+  from its submitted code" ([MV3 requirements][cws-mv3]). Bumbo ships all its
+  code in the package and makes no network requests. On 2026-12-19 the
+  dashboard did **not** show this question for Bumbo, an MV3 item, so there
+  was nothing to answer.
 - **Data usage**: tick no data types, then certify the limited-use
   statements.
 - **Privacy policy URL**: <https://bumbo.dev/privacy/>. This is the path the
@@ -149,40 +192,71 @@ Source: [privacy fields][cws-privacy]. Text to paste is in
   pending "for more than three weeks" ([review process][cws-review]).
 - Reviews take longer for "broad host permissions or sensitive execution
   permissions" ([review process][cws-review]). Bumbo's seven exact hosts are
-  not broad.
+  not broad, but the dashboard still shows this warning for them: "Due to
+  the Host Permission, your extension may require an in-depth review which
+  will delay publishing." As the wording says, it predicts a longer review;
+  it does not reject the item. Narrowing the hosts would break the
+  extension, so accept the slower first review.
+- **Publishing is blocked until the publisher contact email is set and
+  verified.** The dashboard says: "You must provide a contact email before
+  you can publish any item. Enter the publisher's contact email on the
+  Settings page." It then asks you to verify that email. The "Settings page"
+  is the dashboard's account page (§1.1 step 4), listed as **Account** in
+  the sidebar **(unverified: the dashboard could not be inspected)**. Set the
+  email, click Verify, and open the link Google sends.
 - "Obfuscation is disallowed … Minification is allowed"
   ([review process][cws-review]). Bumbo's `content.js` is minified by esbuild,
   not obfuscated, and the source is public.
 
 ### 1.6 API credentials for the release workflow
 
-Needed only for automatic uploads of later versions. These steps are from
-[using the API][cws-api]:
+Needed only for automatic uploads of later versions. This is the setup
+used on 2026-12-19 for the `bumbo-publishing` project. Google's guide
+([using the API][cws-api]) uses a "Web application" client and the OAuth
+Playground instead. That also works, but it needs an extra redirect URI and
+a manual copy of the refresh token.
 
 1. In the [Google Cloud Console](https://console.cloud.google.com/), create a
-   project and enable the **Chrome Web Store API**.
-2. Configure the **OAuth consent screen**: **External**, the required app
-   information, skip scopes, and add your own address under **Test users**.
-3. **Credentials → Create credentials → OAuth client ID**: choose application
-   type **Web application**, and add
-   `https://developers.google.com/oauthplayground` to the authorized redirect
-   URIs. This gives you the client ID and secret.
-4. In the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground):
-   1. Open the settings and choose "Use your own OAuth credentials".
-   2. Enter the scope `https://www.googleapis.com/auth/chromewebstore`.
-   3. Authorize, signed in as the account that owns the item.
-   4. Click "Exchange authorization code for tokens" and copy the **refresh
-      token**.
-5. **Testing status shortens the token's life.** "A Google Cloud Platform
-   project with an OAuth consent screen configured for an external user type
-   and a publishing status of 'Testing' is issued a refresh token expiring in
-   7 days" ([Google OAuth 2.0][g-oauth]). The `chromewebstore` scope is not
-   one of the exempt profile scopes. Before relying on the workflow, set the
-   consent screen's publishing status to **In production**, otherwise uploads
-   fail with `invalid_grant` after a week. Whether that needs Google's app
-   verification for this scope is **(unverified)**.
-6. **Publisher ID.** "Your publisher ID is displayed in the Publisher >
-   Settings section" of the Developer Dashboard ([using the API][cws-api]).
+   project (no billing needed; we used `bumbo-publishing`) and enable the
+   **Chrome Web Store API** (APIs & Services → Library).
+2. **Google Auth Platform → Overview → Get started** (the OAuth consent
+   screen): app name (we used "bumbo publisher"), user support email,
+   audience **External**, developer contact email, and accept the Google API
+   Services User Data Policy. Add no scopes and **no logo**: a logo triggers
+   Google's app verification.
+3. **Branding:** application home page `https://bumbo.dev/`, privacy policy
+   `https://bumbo.dev/privacy/`, authorized domain `bumbo.dev`. **Publish
+   app** on the Audience page stays greyed out until these are filled in.
+4. **Audience → Publish app → Confirm.** The status changes from "Testing"
+   to **In production**. "A Google Cloud Platform project with an OAuth
+   consent screen configured for an external user type and a publishing
+   status of 'Testing' is issued a refresh token expiring in 7 days"
+   ([Google OAuth 2.0][g-oauth]), and the `chromewebstore` scope is not
+   exempt, so without this step uploads fail with `invalid_grant` after a
+   week. The confirmation dialog says verification is needed only for a
+   logo, more than 10 domains, or sensitive or restricted scopes. With none
+   of those, the app went to production without review.
+5. **Clients → Create client:** type **Desktop app** (we named it "bumbo
+   release"). The dialog then shows the client ID and secret; keep it open
+   for the next step. Google notes that new client settings can take "5
+   minutes to a few hours" to apply.
+6. Run `scripts/cws-auth.sh` (needs `gh` logged in with access to the
+   repository's secrets). It asks for the client ID and secret, opens Google
+   sign-in for the `chromewebstore` scope, exchanges the code for a refresh
+   token, and stores `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` and
+   `CWS_REFRESH_TOKEN` as repository secrets. Nothing is echoed or saved.
+   - Sign in as the account that owns the store item.
+   - Google warns that the app is unverified, because it is your own,
+     unreviewed client: **Advanced → continue**.
+   - Google then redirects to `http://localhost:8818`, where nothing
+     listens, so the browser shows "can't connect to localhost". Copy the
+     `code=` value from the address bar. Desktop clients accept any
+     loopback port, so no redirect URI has to be registered.
+7. **Publisher and item IDs:** read them from the dashboard URL
+   (`…/devconsole/<publisher ID>/<item ID>/edit`), or see "Publisher >
+   Settings" ([using the API][cws-api]). Then:
+   `gh variable set CWS_PUBLISHER_ID --body <publisher ID>` and
+   `gh variable set CWS_EXTENSION_ID --body <item ID>`.
 
 The old out-of-band copy-the-code flow (`urn:ietf:wg:oauth:2.0:oob`) seen in
 older guides is deprecated: "new OAuth usage blocked" from February 28, 2022
@@ -196,11 +270,11 @@ step "Upload to the Chrome Web Store"):
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Secret | `CWS_CLIENT_ID` | OAuth client ID (step 3) |
-| Secret | `CWS_CLIENT_SECRET` | OAuth client secret (step 3) |
-| Secret | `CWS_REFRESH_TOKEN` | Refresh token (step 4) |
-| Variable | `CWS_PUBLISHER_ID` | Publisher ID (step 6) |
-| Variable | `CWS_EXTENSION_ID` | Item ID (§1.2 step 3) |
+| Secret | `CWS_CLIENT_ID` | OAuth client ID (step 5, stored by `scripts/cws-auth.sh`) |
+| Secret | `CWS_CLIENT_SECRET` | OAuth client secret (step 5, stored by `scripts/cws-auth.sh`) |
+| Secret | `CWS_REFRESH_TOKEN` | Refresh token (step 6, stored by `scripts/cws-auth.sh`) |
+| Variable | `CWS_PUBLISHER_ID` | Publisher ID (step 7) |
+| Variable | `CWS_EXTENSION_ID` | Item ID (§1.2 step 3, step 7) |
 | Variable | `CWS_PUBLISH` (optional) | `true` to submit each upload for review; otherwise it stays a draft |
 
 Set them under GitHub → repository **Settings → Secrets and variables →
@@ -396,8 +470,10 @@ before investing in the listing.
 - [ ] Store listing: description, category Just for Fun, language English, store icon, 5 screenshots, small and marquee promo tiles (optional but recommended), homepage and support URLs (all in `store/`).
 - [ ] Privacy tab: single purpose, `storage` justification (and host text if asked), remote code "No", no data types, certifications, privacy policy URL `https://bumbo.dev/privacy/`.
 - [ ] Distribution: free, all regions, visibility; submit for review.
-- [ ] Google Cloud: project, Chrome Web Store API, consent screen (set to In production), Web application OAuth client, refresh token from the OAuth Playground.
-- [ ] GitHub: secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`; variables `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID`, optionally `CWS_PUBLISH=true`.
+- [ ] Account page: contact email set **and verified** (publishing is blocked until it is).
+- [ ] Search Console: verify `bumbo.dev` (Domain property, DNS record on Namecheap) to use it as the verified homepage (§1.3).
+- [ ] Google Cloud: project, Chrome Web Store API, consent screen with home page, privacy policy and authorized domain, set to **In production**; **Desktop app** OAuth client (§1.6).
+- [ ] Run `scripts/cws-auth.sh` (stores secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`); set variables `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID`, optionally `CWS_PUBLISH=true`.
 
 **AMO**
 
@@ -415,8 +491,10 @@ before investing in the listing.
 2. **Privacy-policy URL.** The task brief named `https://bumbo.dev/privacy.html`;
    the build actually publishes `https://bumbo.dev/privacy/` (it loaded on
    2026-12-19), and that is what the listing text uses.
-3. **OAuth consent screen status.** Move it to "In production" before relying
-   on automatic CWS uploads, or the refresh token expires after 7 days (§1.6).
+3. **OAuth consent screen status.** Done on 2026-12-19: the
+   `bumbo-publishing` consent screen is "In production" (§1.6 step 4). The
+   automatic CWS upload has still never run; the first tagged release after
+   0.1.1 is its first real test.
 4. The **(unverified)** items above.
 
 [cws-register]: https://developer.chrome.com/docs/webstore/register
