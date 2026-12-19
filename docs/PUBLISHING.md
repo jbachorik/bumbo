@@ -412,16 +412,12 @@ before investing in the listing.
    build is "Not loaded or run in Firefox". Load `dist/firefox` in Firefox 140+
    (`about:debugging`) and try each supported site before the first listed
    submission; AMO reviewers will.
-2. **Screenshots and listing text predate the fifth attack** being added on
-   another branch. After it merges, run `npm run store-assets` and commit the
-   new images. The listing text avoids naming the full attack list, but the
-   info-screen screenshot shows "four attack icons" until regenerated.
-3. **Privacy-policy URL.** The task brief named `https://bumbo.dev/privacy.html`;
+2. **Privacy-policy URL.** The task brief named `https://bumbo.dev/privacy.html`;
    the build actually publishes `https://bumbo.dev/privacy/` (it loaded on
    2026-12-19), and that is what the listing text uses.
-4. **OAuth consent screen status.** Move it to "In production" before relying
+3. **OAuth consent screen status.** Move it to "In production" before relying
    on automatic CWS uploads, or the refresh token expires after 7 days (§1.6).
-5. The **(unverified)** items above.
+4. The **(unverified)** items above.
 
 [cws-register]: https://developer.chrome.com/docs/webstore/register
 [cws-account]: https://developer.chrome.com/docs/webstore/set-up-account
