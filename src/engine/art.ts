@@ -284,7 +284,9 @@ function reindeer(doc: Document): SVGElement[] {
       "stroke-linejoin": "round",
     }),
     s(doc, "path", { d: "M8 40 C12 43 18 43 22 41", fill: "none", stroke: belly, "stroke-width": 3.5, "stroke-linecap": "round" }),
-    s(doc, "circle", { cx: 7, cy: 36, r: 4.5, fill: "#3b2417", stroke: INK, "stroke-width": 2.5 }),
+    // shiny red nose
+    s(doc, "circle", { cx: 7, cy: 36, r: 5.5, fill: "#ef2b2b", stroke: INK, "stroke-width": 2.5 }),
+    s(doc, "circle", { cx: 5.4, cy: 34.2, r: 1.6, fill: "#ffffff", opacity: 0.85 }),
     s(doc, "path", { d: "M17 35 q3 -3.5 6 0", fill: "none", stroke: INK, "stroke-width": 3, "stroke-linecap": "round" }),
     // Santa hat: red, drooping tip with a white pompom, white fur brim
     s(doc, "path", {
