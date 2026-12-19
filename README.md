@@ -172,7 +172,11 @@ Things to know:
 ## How it behaves
 
 - **Launcher.** A 44 px round button, fixed near the lower-right corner,
-  semi-transparent until hovered or focused. Nothing else exists on the page
+  semi-transparent until hovered or focused. A small label under it shows the
+  current shortcut (`Ctrl+'` by default), so the shortcut can be discovered
+  without opening the info page. The label is hidden while the menu is open,
+  when the shortcut is turned off, and on touch-only devices (`hover: none`
+  and `pointer: coarse`); it ignores clicks. Nothing else exists on the page
   until you use it.
 - **Radial menu.** Clicking the launcher fans out four 44 px attack icons on an
   80 px arc around it (above and to the left). Each icon's label ("Kick · 2")
@@ -185,6 +189,11 @@ Things to know:
   and clickable and you can keep typing while the robot is hit. About 1.2 s
   after the last attack finishes, the robot fades out (240 ms) and the layer's
   DOM is removed. There is nothing to close.
+- **Random side.** Each attack picks a side at random (50/50): the robot and
+  the weapon are mirrored left-right as one group, so a punch or slap comes
+  from the left or the right, the kick from the other side, and the uppercut
+  swings the other way. The impact burst moves with it; its text and the
+  speech bubble are not mirrored.
 - **Keyboard.** While focus is on the launcher or an icon: `1` punch, `2`
   kick, `3` slap, `4` uppercut, arrow keys / `Home` / `End` move between
   icons, `Enter` fires the focused one. Picking folds the menu and moves focus
@@ -220,8 +229,9 @@ Things to know:
   short static pose: the weapon and the impact burst fade in at the point of
   contact and the face changes. There is no travel, spin, shake or idle bob.
 - **Reactions.** The speech-bubble lines are a fixed list in
-  `src/engine/reactions.ts`. A caption under the robot states that they are
-  canned jokes and not output from any real AI.
+  `src/engine/reactions.ts`. A caption under the robot reads: "No AIs were
+  harmed. Bumbo is a cartoon stunt double; its lines are canned jokes, not
+  real AI output."
 
 ### Attacks triggered during another attack
 
@@ -438,8 +448,8 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | `npm run build` (extension, demo and website) | Pass |
 | Unit tests (25): homepage `https://bumbo.dev/` in the manifest and AMO listing, site and privacy policy on bumbo.dev, Firefox ID; shortcut matching is exact on modifiers, labels per platform, the recorder waits through modifiers and refuses combinations without Ctrl/Alt/Cmd, malformed stored values fall back to the default; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest asks only for `storage`, site patterns are narrow, attack data is coherent | 25 pass |
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
-| Browser tests on the demo (15): idle state; radial geometry (80 px ring, 44 px icons, no overlap, hover label); the menu is hidden on the same frame an attack starts; each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid hits (12 reopen-and-click, 28 key presses); keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~1.2 s), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow and typing mid-animation; no extra requests | 15 pass |
-| Browser tests on the loaded extension (12): info page in the extension records a new shortcut (`Esc` cancels, a key without Ctrl/Alt/Cmd is refused), turns it off and resets it, and an open chat tab follows each change at once while a newly opened tab reads the stored value; seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own, and the content bundle's only extension API use is reading and watching the setting; disclaimer present | 12 pass |
+| Browser tests on the demo (16): idle state with the shortcut label under the launcher (hidden while the menu is open, ignores clicks); attacks come from both sides at random (mirrored rig, weapon on the matching side); radial geometry (80 px ring, 44 px icons, no overlap, hover label); the menu is hidden on the same frame an attack starts; each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid hits (12 reopen-and-click, 28 key presses); keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~1.2 s), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow, no shortcut label and typing mid-animation; no extra requests | 16 pass |
+| Browser tests on the loaded extension (12): info page in the extension records a new shortcut (`Esc` cancels, a key without Ctrl/Alt/Cmd is refused), turns it off and resets it, and an open chat tab follows (including the label under the launcher) each change at once while a newly opened tab reads the stored value; seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own, and the content bundle's only extension API use is reading and watching the setting; disclaimer present | 12 pass |
 | Browser tests on the website (5): `CNAME` (bumbo.dev) and `.nojekyll` present; every page and relative link resolves with only same-origin requests, both at the site root and under a `/bumbo/` project path; canonical URLs and the disclaimer, site list and privacy statements are present; the demo plays from the site on a 320 px phone with no horizontal overflow | 5 pass |
 | Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |
 

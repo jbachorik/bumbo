@@ -47,10 +47,17 @@ export function createStage(doc: Document, opts: StageOptions): Stage {
   const burst = h(doc, "div", { class: "burst" }, createBurst(doc), burstWord);
   const quipText = h(doc, "span", { class: "quip-text" });
   const quip = h(doc, "div", { class: "quip", hidden: true }, quipText);
-  const shaker = h(doc, "div", { class: "shaker" }, shadow, actor, ...weapons.values(), burst);
+  // The rig holds everything that moves along the attack's direction. Each
+  // attack mirrors it at random, so hits come from either side. The burst and
+  // the speech bubble stay outside it, so their text is never mirrored.
+  const rig = h(doc, "div", { class: "rig" }, actor, ...weapons.values());
+  const shaker = h(doc, "div", { class: "shaker" }, shadow, rig, burst);
   const el = h(doc, "div", { class: "stage", "data-phase": "idle" }, shaker, quip);
 
+  const random = opts.random ?? Math.random;
   const picker = new QuipPicker(undefined, opts.random);
+  /** 1: the attack's own direction; -1: mirrored left to right. */
+  let side = 1;
   const combo = new ComboCounter();
   const running = new Set<Animation>();
   const faceTimers = new Set<number>();
@@ -81,6 +88,11 @@ export function createStage(doc: Document, opts: StageOptions): Stage {
         win.clearTimeout(idleTimer);
         el.setAttribute("data-phase", "anticipation");
         el.setAttribute("data-attack", attack.id);
+        // Any previous attack's motion was cancelled, so the actor is at rest
+        // (centred and upright) and flipping the rig shows no jump.
+        side = random() < 0.5 ? -1 : 1;
+        rig.style.transform = side < 0 ? "scaleX(-1)" : "";
+        el.setAttribute("data-mirrored", String(side < 0));
         const weapon = weapons.get(attack.id);
         if (!weapon) return;
         if (reduced) {
@@ -116,7 +128,7 @@ export function createStage(doc: Document, opts: StageOptions): Stage {
         const line = picker.next();
         const count = combo.hit(win.performance.now());
         burstWord.textContent = attack.word;
-        const at = `translate(${attack.burst.x}em, ${attack.burst.y}em)`;
+        const at = `translate(${attack.burst.x * side}em, ${attack.burst.y}em)`;
         play(
           burst,
           reduced

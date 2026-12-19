@@ -214,6 +214,7 @@ test("info page: change, turn off and reset the shortcut; chat tabs follow", asy
 
   // The open chat tab switches at once; the old shortcut is free again.
   await waitAttr(launcher, "aria-keyshortcuts", "Control+Alt+K");
+  assert.equal(await chat.locator(".key-hint").textContent(), "Ctrl+Alt+K", "the hint under the launcher follows");
   await chat.bringToFront();
   await chat.locator("#prompt").click();
   await chat.keyboard.press("Control+Quote");
@@ -239,6 +240,7 @@ test("info page: change, turn off and reset the shortcut; chat tabs follow", asy
   assert.ok(await info.locator("#sc-off").isDisabled());
   assert.deepEqual(await stored(info), { shortcut: "off" });
   await waitAttr(launcher, "aria-keyshortcuts", null);
+  assert.equal(await chat.locator(".key-hint").isVisible(), false, "no hint when the shortcut is off");
   await chat.bringToFront();
   await chat.locator("#prompt").click();
   const before = (await chat.evaluate(() => (window as any).pageKeydowns)) as number;
@@ -254,6 +256,7 @@ test("info page: change, turn off and reset the shortcut; chat tabs follow", asy
   assert.equal(await current.innerText(), "Ctrl+'");
   assert.deepEqual(await stored(info), {});
   await waitAttr(launcher, "aria-keyshortcuts", "Control+'");
+  assert.equal(await chat.locator(".key-hint").textContent(), "Ctrl+'");
   await chat.bringToFront();
   await chat.keyboard.press("Control+Quote");
   await chat.locator(".stage").waitFor({ timeout: 3000 }); // no digit: random attack after 1.2 s

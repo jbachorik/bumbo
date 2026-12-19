@@ -60,6 +60,18 @@ test("idle: only a small launcher, attack icons hidden, page not blocked", async
   assert.ok(box.width >= 44 && box.width <= 48 && box.height >= 44 && box.height <= 48, JSON.stringify(box));
   assert.deepEqual(await companionCensus(page), IDLE);
   for (const id of ATTACK_IDS) assert.equal(await page.locator(`.item[data-attack="${id}"]`).isVisible(), false, `${id} hidden`);
+
+  // The shortcut is printed under the launcher, inside the viewport, and never takes clicks.
+  const hint = page.locator(".key-hint");
+  assert.equal(await hint.textContent(), "Ctrl+'");
+  assert.ok(await hint.isVisible());
+  const hb = (await hint.boundingBox())!;
+  assert.ok(hb.y >= box.y + box.height && hb.x + hb.width <= 1280 && hb.y + hb.height <= 800, `hint below the launcher, on screen: ${JSON.stringify(hb)}`);
+  assert.equal(await hint.evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+  await openMenu(page);
+  assert.equal(await hint.evaluate((el) => getComputedStyle(el).opacity), "0", "the open menu replaces the hint");
+  await page.keyboard.press("Escape");
+
   await page.locator("#input").fill("hello");
   await page.getByRole("button", { name: "Send" }).click();
   assert.equal(await page.locator(".msg.user").last().textContent(), "hello");
@@ -169,6 +181,40 @@ test("the page stays fully usable while the character is on screen", async () =>
   assert.equal(census.menuOpen, false, "a click on the page folds the menu");
   await waitGone(page);
   assert.deepEqual(errors, []);
+  await done();
+});
+
+test("attacks come from either side at random: the weapon starts on the mirrored side", async () => {
+  const { page, done } = await open();
+  await page.locator(".launcher").focus();
+  const seen = new Map<string, number>();
+  for (let i = 0; i < 30 && seen.size < 2; i++) {
+    await page.keyboard.press("1"); // punch: its own approach is from the right
+    const s = await page.evaluate(() => {
+      const root = document.getElementById("bumbo-companion")!.shadowRoot!;
+      const center = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return r.left + r.width / 2;
+      };
+      return {
+        mirrored: root.querySelector(".stage")!.getAttribute("data-mirrored")!,
+        rig: getComputedStyle(root.querySelector(".rig")!).transform,
+        dx: center(root.querySelector('.weapon[data-weapon="punch"]')!) - center(root.querySelector(".actor")!),
+      };
+    });
+    if (s.mirrored === "true") {
+      assert.equal(s.rig, "matrix(-1, 0, 0, 1, 0, 0)");
+      assert.ok(s.dx < 0, `mirrored punch starts on the left: ${s.dx}`);
+    } else {
+      assert.equal(s.mirrored, "false");
+      assert.equal(s.rig, "none");
+      assert.ok(s.dx > 0, `unmirrored punch starts on the right: ${s.dx}`);
+    }
+    seen.set(s.mirrored, (seen.get(s.mirrored) ?? 0) + 1);
+    await page.locator('.stage[data-phase="recovery"]').waitFor(); // past impact, so the next press starts a new attack
+  }
+  assert.deepEqual([...seen.keys()].sort(), ["false", "true"], "both sides within 30 attacks (chance of failing by luck: 2 in 2^30)");
+  await waitGone(page);
   await done();
 });
 
@@ -427,6 +473,7 @@ for (const vp of [
     const { page, errors, done } = await open({ viewport: { width: vp.width, height: vp.height }, hasTouch: true, isMobile: true });
     await page.locator(".launcher").tap();
     await waitSettled(page, true);
+    assert.equal(await page.locator(".key-hint").isVisible(), false, "no shortcut hint without a keyboard");
     for (const id of ATTACK_IDS) {
       const b = (await page.locator(`.item[data-attack="${id}"]`).boundingBox())!;
       assert.ok(b.width >= 43.5 && b.height >= 43.5, `${id} tap target: ${JSON.stringify(b)}`);

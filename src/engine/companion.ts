@@ -59,7 +59,7 @@ const FADE_MS = 240;
 const ANGLES = [270, 230, 190, 150] as const;
 const RADIUS_PX = 80;
 
-const CAPTION = "Bumbo is a cartoon. Its lines are canned jokes, not output from any real AI.";
+const CAPTION = "No AIs were harmed. Bumbo is a cartoon stunt double; its lines are canned jokes, not real AI output.";
 
 export interface Companion {
   readonly host: HTMLElement;
@@ -149,7 +149,10 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
     items.push(item);
     menu.appendChild(item);
   });
-  const dock = h(doc, "div", { class: "dock", "data-open": "false" }, launcher, menu);
+  // The keyboard shortcut, printed under the launcher so it can be found.
+  // Decorative for assistive tech: the launcher carries aria-keyshortcuts.
+  const keyHint = h(doc, "span", { class: "key-hint", "aria-hidden": "true" });
+  const dock = h(doc, "div", { class: "dock", "data-open": "false" }, launcher, keyHint, menu);
   const live = h(doc, "div", { class: "sr", "aria-live": "polite" });
   const root = h(doc, "div", { class: "root" }, dock, live);
   shadow.appendChild(root);
@@ -329,9 +332,13 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
     if (next) {
       launcher.setAttribute("aria-keyshortcuts", shortcutAria(next));
       launcher.title = `Bumbo (${shortcutLabel(next, mac)}, then 1-4)`;
+      keyHint.textContent = shortcutLabel(next, mac);
+      keyHint.hidden = false;
     } else {
       launcher.removeAttribute("aria-keyshortcuts");
       launcher.title = "Bumbo";
+      keyHint.textContent = "";
+      keyHint.hidden = true;
     }
   }
   setShortcut(opts.shortcut === undefined ? DEFAULT_SHORTCUT : opts.shortcut);

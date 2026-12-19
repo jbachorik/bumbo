@@ -58,6 +58,28 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
 .launcher:hover, .launcher:focus-visible { transform: scale(1.08); }
 .launcher:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .launcher svg { display: block; width: 100%; height: 100%; }
+/* The shortcut, printed under the launcher. Never blocks the page. */
+.key-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: .72;
+  transition: opacity .15s;
+}
+.key-hint[hidden] { display: none; }
+.dock:hover .key-hint, .dock:focus-within .key-hint { opacity: 1; }
+/* The open menu replaces the hint; touch-only devices have no keyboard. */
+.dock[data-open="true"] .key-hint { opacity: 0; }
+@media (hover: none) and (pointer: coarse) { .key-hint { display: none; } }
 
 /* Each item sits on the launcher when closed and flies out to (--x, --y). */
 .item {
@@ -167,7 +189,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
   font-size: clamp(5px, min(3.1vw, 1.9vh), 15px);
   flex: none;
 }
-.shaker { position: absolute; inset: 0; }
+.shaker, .rig { position: absolute; inset: 0; }
 .actor, .weapon, .burst, .ground-shadow {
   position: absolute;
   inset: 0;
@@ -247,7 +269,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow:
 
 @media (prefers-reduced-motion: reduce) {
   .bob, .tw { animation: none; }
-  .launcher, .item, .dock[data-open="true"] .item, .tip { transition: none; }
+  .launcher, .item, .dock[data-open="true"] .item, .tip, .key-hint { transition: none; }
   .launcher:hover, .launcher:focus-visible { transform: none; }
   .dock[data-open="true"] .item:hover, .dock[data-open="true"] .item:focus-visible { transform: translate(var(--x), var(--y)); }
 }
