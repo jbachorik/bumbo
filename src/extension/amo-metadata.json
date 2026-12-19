@@ -2,8 +2,14 @@
   "summary": {
     "en-US": "A cartoon bot to comically clobber when an AI chat annoys you. Independent parody; not affiliated with any AI provider."
   },
+  "description": {
+    "en-US": "When an AI chat answer makes you want to throw your laptop, throw a cartoon punch instead.\n\nBumbo adds one small round button to the lower-right corner of a few AI chat websites. Click it (or press Ctrl+') and pick an attack, such as a punch, a kick or an uppercut. Bumbo, an original cartoon robot, pops up over the page, takes the hit with a comic-book POW and a canned one-liner, and leaves by himself. The page stays visible and usable the whole time.\n\nWhere it runs: chatgpt.com, claude.ai, gemini.google.com, grok.com, chat.deepseek.com, meta.ai and www.meta.ai. Nowhere else.\n\nPrivacy: Bumbo reads no page content, makes no network requests and collects nothing. The only thing it stores is your keyboard-shortcut choice, on your device. Privacy policy: https://bumbo.dev/privacy/\n\nIndependent parody product. Not affiliated with, endorsed by, or sponsored by any AI provider. Product names are used only to say where the overlay works and belong to their owners. Bumbo's lines are jokes bundled with the extension, not output from any AI.\n\nOpen source (MIT): https://github.com/jbachorik/bumbo"
+  },
   "homepage": {
     "en-US": "https://bumbo.dev/"
+  },
+  "support_url": {
+    "en-US": "https://github.com/jbachorik/bumbo/issues"
   },
   "categories": {
     "firefox": [
@@ -12,6 +18,6 @@
   },
   "version": {
     "license": "MIT",
-    "approval_notes": "content.js is bundled and minified with esbuild from the TypeScript in src/. The attached source archive is the tagged commit. To reproduce: Node.js 22.18 or newer, then `npm ci` and `npm run build`; the output is dist/firefox. The extension has no background script and makes no network requests. Its only permission, storage, keeps one value in storage.local: the user's keyboard-shortcut choice from the info page (info.js writes it; content.js only reads it)."
+    "approval_notes": "content.js and info.js are bundled and minified with esbuild from the TypeScript in src/. The attached source archive is the tagged commit and includes package-lock.json. To reproduce: Node.js 22.18 or newer, then `npm ci` and `npm run build`; the output is dist/firefox. Our builds run on Ubuntu x86_64 with Node 22; Node 24 on x86_64 produces byte-identical files (checked); ARM64 was not checked. The extension has no background script and makes no network requests. Its only permission, storage, keeps one value in storage.local: the user's keyboard-shortcut choice from the info page (info.js writes it; content.js only reads it). The content script listens for its own shortcut key on the supported sites and keeps nothing."
   }
 }

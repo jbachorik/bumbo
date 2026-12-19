@@ -58,6 +58,10 @@ tests never contact the real AI sites, in CI or locally.
 
 ### Packaging and releases
 
+Step-by-step store setup (accounts, credentials, listing, review) and the
+list of manual steps are in [`docs/PUBLISHING.md`](docs/PUBLISHING.md); listing
+text and images are in [`store/`](store/).
+
 ```sh
 npm run package   # build, then write dist/release/
 ```
