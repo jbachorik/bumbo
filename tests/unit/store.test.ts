@@ -15,7 +15,7 @@ const hosts = [...new Set(allMatchPatterns().map((p) => new URL(p.replace("*", "
 
 test("manifest name and description fit the Chrome limits", () => {
   const m = buildManifest("1.2.3") as { name: string; description: string; icons: Record<string, string> };
-  assert.ok(m.name.length <= 45, `name is ${m.name.length} characters`);
+  assert.ok(m.name.length <= 75, `name is ${m.name.length} characters`);
   assert.ok(m.description.length <= 132, `description is ${m.description.length} characters`);
   assert.equal(m.icons["128"], "icons/icon-128.png", "a 128x128 icon is required");
 });

@@ -158,10 +158,10 @@ Things to know:
 - **Untested against Google.** No store credentials were available. The
   script is tested against a local stand-in server
   (`tests/unit/cws-upload.test.ts`), which checks its request sequence and
-  error handling, not that the real API accepts them. The endpoint paths come
-  from the pages linked above; the `fetchStatus` response field
-  (`lastAsyncUploadState`) and the state names are from memory of the API
-  reference and were not re-checked.
+  error handling. Its endpoint paths, the response fields it reads
+  (`uploadState`, `lastAsyncUploadState`) and the upload state names were
+  checked against Google's V2 API reference on 2026-12-19 (links in
+  [`docs/PUBLISHING.md`](docs/PUBLISHING.md#16-api-credentials-for-the-release-workflow)).
 
 ### Load the unpacked extension
 

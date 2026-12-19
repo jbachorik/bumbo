@@ -116,17 +116,14 @@ async function render(width: number, height: number, html: string, path: string,
 
 await render(128, 128, `<div data-art="createBadge" style="position:absolute;left:16px;top:16px;width:96px;height:96px"></div>`, join(chrome, "store-icon-128.png"), true);
 
-const tile = (w: number, h: number, charSize: number, title: number, sub: number): string => `
-<div style="width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center;gap:${Math.round(w * 0.04)}px;
-  background:linear-gradient(135deg,#ffe9a8 0%,#ffc2a8 100%);font-family:system-ui,sans-serif;color:#1c1e26">
-  <div data-art="createCharacter" style="width:${charSize}px;height:${charSize}px;flex:none"></div>
-  <div>
-    <div style="font-size:${title}px;font-weight:800;line-height:1">Bumbo</div>
-    <div style="font-size:${sub}px;font-weight:600;margin-top:${Math.round(sub * 0.4)}px">Beat a bot. Feel better.</div>
-  </div>
+// No wording: Chrome's images guide says "Avoid text" in promo images.
+const tile = (w: number, h: number, charSize: number): string => `
+<div style="width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#ffe9a8 0%,#ffc2a8 100%)">
+  <div data-art="createCharacter" style="width:${charSize}px;height:${charSize}px"></div>
 </div>`;
-await render(440, 280, tile(440, 280, 190, 56, 20), join(chrome, "small-promo-440x280.png"));
-await render(1400, 560, tile(1400, 560, 420, 150, 46), join(chrome, "marquee-1400x560.png"));
+await render(440, 280, tile(440, 280, 230), join(chrome, "small-promo-440x280.png"));
+await render(1400, 560, tile(1400, 560, 470), join(chrome, "marquee-1400x560.png"));
 
 await browser.close();
 console.log("store images written to store/");

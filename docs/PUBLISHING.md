@@ -7,23 +7,22 @@ existing workflow. Copy-paste listing text is in
 
 ## How the claims here are sourced
 
-Every store requirement below links its source. Read this first, because the
-sources are not all equally fresh:
+Every store requirement below links the official page it comes from. All
+pages were read on **2026-12-19**:
 
-- **Mozilla (current).** extensionworkshop.com and the addons-server API docs
-  could not be opened from the session that wrote this guide (the network
-  blocked those hosts). They were read from their source repositories at a
-  pinned commit instead: [mozilla/extension-workshop@ea3fd35][ew] and
-  [mozilla/addons-server@f9154fb][as], both fetched on 2026-12-19. Each claim
-  links the line it comes from, plus the live page.
-- **Chrome (archived, 2023).** developer.chrome.com could not be opened
-  either. Its source repository, [GoogleChrome/developer.chrome.com][cr], was
-  **archived on 7 November 2023** ("we stopped merging new pull requests for
-  updates to existing content", [README][cr-readme]). Claims marked
-  **[CWS 2023]** come from that archive and may be out of date; the live page
-  is linked next to each so you can re-check it.
-- **Unverified.** Anything that could not be checked against either source
-  is marked **(unverified)**.
+- **Chrome:** the live pages on developer.chrome.com and
+  developers.google.com. Each claim quotes or paraphrases the page and links it.
+- **Mozilla:** the live pages on extensionworkshop.com, and the
+  [addons-server](https://mozilla.github.io/addons-server/) API docs and
+  source. Line-level links point to the source repositories at the commit
+  read: [mozilla/extension-workshop@ea3fd35][ew] and
+  [mozilla/addons-server@f9154fb][as]. Spot checks against the live pages
+  matched.
+- **Unverified.** A claim no official page confirmed is marked
+  **(unverified)**.
+
+Store pages change. Re-read the linked page when a dashboard does not match
+this guide.
 
 Facts about this repository (file names, workflow names, sizes, test runs)
 were checked directly in the repository.
@@ -34,155 +33,163 @@ were checked directly in the repository.
 
 ### 1.1 Register a developer account (one-time)
 
-1. Sign in with the Google account that will own the item. Consider a
-   dedicated account: the docs suggest "using a new email account just for
-   publishing" because store notices go there
-   ([register, L10–14][cws-register] **[CWS 2023]**; live:
-   <https://developer.chrome.com/docs/webstore/register>).
+1. Sign in with the Google account that will own the item. The docs suggest
+   "using a new email account just for publishing your Chrome Web Store
+   items" because store notices go there ([register][cws-register]).
 2. Open the [Developer Dashboard](https://chrome.google.com/webstore/devconsole),
    accept the developer agreement and policies, and pay the **one-time
-   registration fee** ([register, L10, L23][cws-register] **[CWS 2023]**).
-   The amount is not stated on that page; it is commonly US$5 **(unverified)**.
-3. Turn on **2-Step Verification** for the Google account. The API guide says
-   developers "are required to enable 2-Step Verification for their Google
-   account to publish or update an existing extension"
-   ([using API, L120][cws-api] **[CWS 2023]**).
+   registration fee** ([register][cws-register]). The page does not state
+   the amount; it is commonly US$5 **(unverified)**.
+3. Turn on **2-step verification** for the Google account: "Developers are
+   required to enable 2-step verification for their Google Account to
+   publish or update an existing extension" ([using the API][cws-api]).
 4. On the dashboard's **Account** page set the **Publisher name** (required)
    and add and **verify a contact email** (required). A physical address is
-   required only for items that sell something, which Bumbo does not
-   ([set up account, L24–31, L42][cws-account] **[CWS 2023]**; live:
-   <https://developer.chrome.com/docs/webstore/set-up-account>).
-5. **Trader / non-trader declaration (EU Digital Services Act).** Current
-   dashboards ask whether you act as a trader; a trader's contact details are
-   shown publicly on the listing. Not covered by the 2023 archive
-   **(unverified)**; read the dashboard prompt and choose what applies to you.
+   needed only for "items that offer functionality to purchase items,
+   additional features, or subscriptions", which Bumbo does not
+   ([set up account][cws-account]).
+5. **Declare trader or non-trader status (EU).** Developers must
+   "identify themselves as either traders or non-traders and verify their
+   status". For traders, the store collects "legal name, contact details, and
+   possibly other relevant identification documents", and "the verified
+   information of traders is available to users"
+   ([trader disclosure][cws-trader]). A hobby project published by an
+   individual is usually non-trader, but the declaration is yours to make.
 
-### 1.2 First upload (manual; the API cannot do this step for us)
+### 1.2 First upload (manual)
 
-The workflow's upload script only updates an **existing** item
-(`scripts/cws-upload.sh` header: "The API cannot create an item: the first
-version has to be uploaded by hand"). Independently of that, the API guide
-says that before a new item can be published "you have to fill out the Store
-Listing and Privacy practices tabs in the Developer Dashboard"
-([using API, L122][cws-api] **[CWS 2023]**). So the first version goes in by hand:
+The API cannot do this step: "The API can not create new items. Upload the
+first version of your extension in the Developer Dashboard and fill out the
+Store listing and Privacy tabs. After that, you can upload and publish new
+versions with the API" ([using the API][cws-api]).
 
 1. Build the zip from a clean checkout of the commit you will tag:
    `npm ci && npm run package` → `dist/release/bumbo-chromium-<version>.zip`.
    (Or download it from a GitHub release.)
 2. Dashboard → **Add new item** → choose the zip → **Upload**
-   ([publish, L17–18][cws-publish] **[CWS 2023]**; live:
-   <https://developer.chrome.com/docs/webstore/publish>).
+   ([publish][cws-publish]).
 3. Note the new item's **ID** (shown in the dashboard) for
    `CWS_EXTENSION_ID` (§1.6).
 4. Fill in the **Store listing**, **Privacy** and **Distribution** tabs
-   ([publish, "Fill out information about your item"][cws-publish]
-   **[CWS 2023]**), as below.
+   ([publish][cws-publish]), as below.
 
 ### 1.3 Store listing tab
 
-Source for the fields: [cws-dashboard-listing][cws-listing] **[CWS 2023]**
-(live: <https://developer.chrome.com/docs/webstore/cws-dashboard-listing>).
-
 | Field | Requirement (source) | Bumbo |
 | --- | --- | --- |
-| Name | From the manifest; "maximum of 45 characters" ([name, L10][cws-name] **[CWS 2023]**; newer docs may allow more) | `Bumbo: Beat a Bot` (17) |
-| Summary | The manifest `description`: plain text, "no more than 132 characters" ([description, L10][cws-desc] **[CWS 2023]**) | 119 characters; test-checked |
-| Description | Free text; must comply with the keyword-spam policy ([listing, L23][cws-listing]) | [`store/LISTING.md`](../store/LISTING.md) |
-| Category | One primary category ([listing, L23][cws-listing]); the list includes "Just for Fun: … games, interesting new tab backgrounds, quirky widgets, jokes" ([best practices, L98][cws-cats] **[CWS 2023]**) | Just for Fun |
-| Language | Required ([listing, L23][cws-listing]) | English |
-| Store icon | 128x128 PNG; artwork "should be 96x96" with 16 px transparent padding per side ([images, L25–31][cws-images] **[CWS 2023]**) | `store/chrome/store-icon-128.png` (badge at 96x96, 16 px padding) |
-| Screenshots | "at least 1 … preferably the maximum allowed 5"; "1280x800 or 640x400 pixels", "square corners, no padding (full bleed)" ([images, L279–294][cws-images]) | five 1280x800 PNGs in `store/screenshots/` |
-| Small promo tile | 440x280, "**(required)**" ([images, L202, L218][cws-images]) | `store/chrome/small-promo-440x280.png` |
-| Marquee promo tile | 1400x560, optional ([images, L219][cws-images]; [listing, L35–39][cws-listing]) | `store/chrome/marquee-1400x560.png` |
-| Homepage / support URL | Optional ([listing, "Additional fields"][cws-listing]) | <https://bumbo.dev/>, <https://github.com/jbachorik/bumbo/issues> |
+| Name | From the manifest; "maximum of 75 characters" ([manifest name][cws-name]) | `Bumbo: Beat a Bot` (17); test-checked |
+| Summary | The manifest `description`: plain text, "no more than 132 characters" ([manifest description][cws-desc]) | 119 characters; test-checked |
+| Description | Free text; "ensure it complies with the Keyword spam policy" ([listing][cws-listing]) | [`store/LISTING.md`](../store/LISTING.md) |
+| Category | "The primary category under which your item should be listed" ([listing][cws-listing]); categories include Entertainment, Games and Just for Fun ([best practices][cws-cats]) | Just for Fun |
+| Language | Required ([listing][cws-listing]) | English |
+| Store icon | "A 128x128 px … store icon" (required); artwork "should be 96x96 (for square icons); an additional 16 pixels per side should be transparent padding" ([listing][cws-listing], [images][cws-images]) | `store/chrome/store-icon-128.png` (badge at 96x96, 16 px padding) |
+| Screenshots | Required: "At least one 1280x800 px or 640x400 px screenshot, up to 5 total"; "Square corners, no padding (full bleed)" ([listing][cws-listing], [images][cws-images]) | five 1280x800 PNGs in `store/screenshots/` |
+| Small promo tile | 440x280, **optional**, but "Extensions that don't have a small promotional image will be shown after extensions that do" ([listing][cws-listing], [images][cws-images]) | `store/chrome/small-promo-440x280.png` |
+| Marquee promo tile | 1400x560, optional ([listing][cws-listing]) | `store/chrome/marquee-1400x560.png` |
+| Homepage / support URL | Optional ([listing][cws-listing]) | <https://bumbo.dev/>, <https://github.com/jbachorik/bumbo/issues> |
 
 About the manifest icons: the manifest has 16, 32, 48 and 128 px icons
-(`scripts/manifest.ts`); the docs say "always provide a 128x128 icon" and
-recommend 48 and 16 ([icons, L10–13][cws-icons] **[CWS 2023]**). The
-manifest's `icon-128.png` fills almost the whole square (artwork bounds
-x 12–115, y 0–125, measured), so the separate store icon above follows the
-96x96-with-padding guidance instead; the manifest icons were left as they are
-because they also draw the toolbar button.
+(`scripts/manifest.ts`). The docs say "You should always provide a 128x128
+icon" and that extensions should also provide 48x48 and 16x16 icons
+([manifest icons][cws-icons]). The manifest's `icon-128.png` fills almost the
+whole square (artwork bounds x 12–115, y 0–125, measured). The separate store
+icon above follows the 96x96-with-padding guidance instead. The manifest icons
+were left as they are because they also draw the toolbar button.
 
-About the screenshots: they show the **demo page** (a local mock chat page
-with the same component the extension injects, header "Mock Assistant (demo
-page)") and the extension's info screen, not a real AI site. That keeps third
-parties' interfaces and branding out of the listing. Screenshots "should
-demonstrate the actual user experience" ([images, L279][cws-images]); the
-demo shows the real overlay, but a reviewer could still ask for a screenshot on
-a supported site **(judgement, not a documented rule)**.
+About the promo tiles: the images guide's rules of thumb say "Avoid text"
+([images][cws-images]). The tiles therefore show only the character, with no
+wording.
+
+About the screenshots: they show the **demo page** and the extension's info
+screen, not a real AI site. The demo page is a local mock chat page with the
+same component the extension injects, under the header "Mock Assistant
+(demo page)". This keeps third parties' interfaces and branding out of the
+listing. Screenshots "should demonstrate the actual user experience"
+([images][cws-images]). The demo shows the real overlay, but a reviewer could
+still ask for a screenshot on a supported site **(judgement, not a documented
+rule)**.
 
 ### 1.4 Privacy practices tab
 
-Source: [cws-dashboard-privacy][cws-privacy] **[CWS 2023]** (live:
-<https://developer.chrome.com/docs/webstore/cws-dashboard-privacy>). Text to
-paste is in [`store/LISTING.md`](../store/LISTING.md#chrome-web-store-only).
+Source: [privacy fields][cws-privacy]. Text to paste is in
+[`store/LISTING.md`](../store/LISTING.md#chrome-web-store-only).
 
-- **Single purpose description** (L21): policy: "An extension must have a
+- **Single purpose description.** The policy: "An extension must have a
   single purpose that is narrow and easy to understand"
-  ([quality guidelines, L8][cws-single] **[CWS 2023]**).
-- **Permission justification** for each manifest permission (L34): Bumbo has
-  exactly one, `storage`. The dashboard also asks about the hosts in the
-  content-script `matches` (seven hosts, `src/extension/sites.ts`; no
-  `host_permissions`, no wildcards, enforced by `tests/unit/config.test.ts`).
-  How the dashboard words the host question today **(unverified)**.
-- **Remote code** (L56): answer "No, I am not using remote code." MV3 policy:
-  "the full functionality of an extension must be easily discernible from its
-  submitted code" ([MV3 requirements, L7][cws-mv3] **[CWS 2023]**). Bumbo ships
-  all code in the package and makes no network requests.
-- **Data usage** (L79): tick no data types and certify the limited-use
-  statements. The disclosures "should be consistent with" your privacy policy.
-- **Privacy policy URL** (L86): <https://bumbo.dev/privacy/> (the actual path
-  the build writes: `PRIVACY_URL` in `scripts/manifest.ts`,
-  `dist/site/privacy/index.html`). Whether the live site serves it was not
-  checked from this session. The User Data FAQ says products that handle
-  personal or sensitive data need a policy even when data stays local
-  ([FAQ, L161–166][cws-faq] **[CWS 2023]**); Bumbo stores only a shortcut
+  ([quality guidelines][cws-single]).
+- **Permission justification**: "a field for you to state the justification
+  for each permission". Bumbo has exactly one, `storage`. The content-script
+  `matches` list seven exact hosts (`src/extension/sites.ts`; no
+  `host_permissions`, no wildcards; enforced by `tests/unit/config.test.ts`).
+  Whether the dashboard asks for a separate host justification for content
+  scripts is not stated on the page **(unverified)**. LISTING.md has text
+  ready in case it does.
+- **Remote code**: answer "No, I am not using remote code". Under MV3 "the
+  full functionality of an extension must be easily discernible from its
+  submitted code" ([MV3 requirements][cws-mv3]). Bumbo ships all its code in
+  the package and makes no network requests.
+- **Data usage**: tick no data types, then certify the limited-use
+  statements.
+- **Privacy policy URL**: <https://bumbo.dev/privacy/>. This is the path the
+  build writes (`PRIVACY_URL` in `scripts/manifest.ts`); it loaded on
+  2026-12-19 with the title "Bumbo: privacy policy". The User Data FAQ says
+  products that handle personal or sensitive data need a policy even when the
+  data stays local ([user data FAQ][cws-faq]). Bumbo stores only a shortcut
   choice, but providing the URL costs nothing.
 
 ### 1.5 Distribution tab, submit, review
 
 - Visibility: **Public**, **Unlisted** (installable by link) or **Private**
-  (trusted testers) ([distribution, L22–26][cws-dist] **[CWS 2023]**). Unlisted
-  or Private is a low-risk first trial.
-- Click **Submit for review**. You can choose **deferred publishing** to
-  publish by hand after approval ([publish, L48, L61][cws-publish]).
-- Review time: "In early 2021, most submissions completed review in less than
-  24 hours, with over 90% completed within three days"; contact support after
-  three weeks ([review process, L36–41][cws-review] **[CWS 2023]**). Reviews
-  take longer for "broad host permissions" such as `<all_urls>`
-  ([L67–72][cws-review]); Bumbo's seven exact hosts are not broad.
-  "Obfuscation is disallowed … Minification is allowed" ([L89][cws-review]);
-  Bumbo's `content.js` is minified by esbuild, not obfuscated, and the source
-  is public.
+  (trusted testers) ([distribution][cws-dist]). Unlisted or Private is a
+  low-risk first trial.
+- Click **Submit for review**. You can defer publishing and publish by hand
+  after approval ([publish][cws-publish]).
+- Review time: "For most extensions, review is completed within a few days,
+  but it can take up to a few weeks". Contact developer support if review is
+  pending "for more than three weeks" ([review process][cws-review]).
+- Reviews take longer for "broad host permissions or sensitive execution
+  permissions" ([review process][cws-review]). Bumbo's seven exact hosts are
+  not broad.
+- "Obfuscation is disallowed … Minification is allowed"
+  ([review process][cws-review]). Bumbo's `content.js` is minified by esbuild,
+  not obfuscated, and the source is public.
 
 ### 1.6 API credentials for the release workflow
 
-Needed only for automatic uploads of later versions. Steps from
-[using the API][cws-api] **[CWS 2023]** (live:
-<https://developer.chrome.com/docs/webstore/using-api>):
+Needed only for automatic uploads of later versions. These steps are from
+[using the API][cws-api]:
 
 1. In the [Google Cloud Console](https://console.cloud.google.com/), create a
-   project and enable the **Chrome Web Store API** (L15–22).
-2. Configure the **OAuth consent screen**: **External**, app name and the two
-   emails, skip scopes, add your own address as a **test user** (L24–32).
-3. **Credentials → Create credentials → OAuth client ID**, application type
-   **Desktop App** (L42–47). This gives the client ID and secret.
-4. Get a **refresh token** for the Google account that owns the item, with
-   scope `https://www.googleapis.com/auth/chromewebstore` (L55–59). The
-   archived guide uses the redirect `urn:ietf:wg:oauth:2.0:oob` (L59); Google
-   has since retired that out-of-band flow, so use a loopback redirect
-   (`http://127.0.0.1:<port>`) or the OAuth 2.0 Playground with your own
-   client instead **(unverified: Google's OOB deprecation notice could not
-   be opened from this session)**.
-5. Keep the consent screen's publishing status in mind: Google documents that
-   refresh tokens for an External app left in **Testing** expire after
-   7 days **(unverified, from memory of Google's OAuth docs)**. If uploads
-   start failing with `invalid_grant`, that is the likely cause; publish the
-   consent screen app or mint a new token.
-6. Find the **publisher ID** in the Developer Dashboard (Account page)
-   **(unverified: location not in the 2023 archive, which predates the V2
-   API the workflow uses)**.
+   project and enable the **Chrome Web Store API**.
+2. Configure the **OAuth consent screen**: **External**, the required app
+   information, skip scopes, and add your own address under **Test users**.
+3. **Credentials → Create credentials → OAuth client ID**: choose application
+   type **Web application**, and add
+   `https://developers.google.com/oauthplayground` to the authorized redirect
+   URIs. This gives you the client ID and secret.
+4. In the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground):
+   1. Open the settings and choose "Use your own OAuth credentials".
+   2. Enter the scope `https://www.googleapis.com/auth/chromewebstore`.
+   3. Authorize, signed in as the account that owns the item.
+   4. Click "Exchange authorization code for tokens" and copy the **refresh
+      token**.
+5. **Testing status shortens the token's life.** "A Google Cloud Platform
+   project with an OAuth consent screen configured for an external user type
+   and a publishing status of 'Testing' is issued a refresh token expiring in
+   7 days" ([Google OAuth 2.0][g-oauth]). The `chromewebstore` scope is not
+   one of the exempt profile scopes. Before relying on the workflow, set the
+   consent screen's publishing status to **In production**, otherwise uploads
+   fail with `invalid_grant` after a week. Whether that needs Google's app
+   verification for this scope is **(unverified)**.
+6. **Publisher ID.** "Your publisher ID is displayed in the Publisher >
+   Settings section" of the Developer Dashboard ([using the API][cws-api]).
+
+The old out-of-band copy-the-code flow (`urn:ietf:wg:oauth:2.0:oob`) seen in
+older guides is deprecated: "new OAuth usage blocked" from February 28, 2022
+([OOB migration][g-oob]). The V2 API "also accepts service accounts"
+([using the API][cws-api]), an alternative to a refresh token that the
+workflow does not implement. V1 was to be supported "until 15th October 2026"
+([V2 announcement][cws-v2]). The workflow already uses V2.
 
 The workflow expects exactly these names (from `.github/workflows/release.yml`,
 step "Upload to the Chrome Web Store"):
@@ -198,11 +205,22 @@ step "Upload to the Chrome Web Store"):
 
 Set them under GitHub → repository **Settings → Secrets and variables →
 Actions** (Secrets tab and Variables tab). The step is skipped with a notice
-until all five required values exist (`scripts/cws-upload.sh`). The V2
-endpoints the script calls (`/upload/v2/publishers/…/items/…:upload`,
-`:fetchStatus`, `:publish`) were not checked against Google's live reference
-from this session **(unverified)**; they are tested only against a local
-stand-in (`tests/unit/cws-upload.test.ts`).
+until all five required values exist (`scripts/cws-upload.sh`).
+
+Checked against Google's V2 reference:
+- The endpoints `scripts/cws-upload.sh` calls (`upload/v2/publishers/…/items/…:upload`,
+  `v2/…:fetchStatus`, `v2/…:publish`) match [using the API][cws-api] and the
+  [V2 announcement][cws-v2].
+- The response fields it reads (`uploadState`, and `lastAsyncUploadState` in
+  `fetchStatus`) match the reference ([media.upload][cws-ref-upload],
+  [fetchStatus][cws-ref-status]).
+- The states it handles (`SUCCEEDED`, `IN_PROGRESS`, `FAILED`, `NOT_FOUND`)
+  match [UploadState][cws-ref-state]. The reference also writes
+  "UPLOAD_IN_PROGRESS" in one sentence, and the script matches `*IN_PROGRESS*`,
+  so either spelling works.
+
+The script has still never run against Google itself. It is tested only
+against a local stand-in (`tests/unit/cws-upload.test.ts`).
 
 ---
 
@@ -230,7 +248,7 @@ stand-in (`tests/unit/cws-upload.test.ts`).
 ### 2.2 API credentials
 
 Generate them at <https://addons.mozilla.org/developers/addon/api/key/>
-(link used by the README; the page needs a login and was not opened). web-ext
+(link used by the README; the page answers automated requests with a browser challenge, so its contents are **unverified**). web-ext
 calls them the **API key ("JWT issuer")** and **API secret ("JWT secret")**
 ([web-ext reference, L623, L632][ew-webext]).
 
@@ -331,12 +349,12 @@ submission" ([signing overview, L135–137][ew-signing]; live:
 
 | Topic | Chrome Web Store | AMO | Bumbo |
 | --- | --- | --- | --- |
-| Third-party names (ChatGPT, Claude, …) | "Don't pretend to be someone else, and don't represent that your product is authorized by, endorsed by, or produced by another company" ([impersonation & IP, L7][cws-ip] **[CWS 2023]**); "Don't infringe on … trademark" (L15) | Mozilla's own trademarks only: "\<Add-on name\> for Firefox" ([policies, L87][ew-policies]); third-party marks are not addressed in the pages read | Names are plain text, used once each to say where it runs, with a "not affiliated / not endorsed" line in the manifest description, listing text, info screen and release notes. No provider logos or artwork (`ASSETS.md`). |
-| Keyword spam | Listing must comply with the "Keyword spam" policy ([listing, L23][cws-listing]); the policy text itself was not in the archived pages read **(unverified)** | — | Sites listed by domain, once, in one sentence |
-| Single purpose / no surprises | [quality guidelines, L8][cws-single] | "Users should be able to easily discern the functionality … based on the listing" ([policies, L51][ew-policies]) | One feature on seven sites |
-| Minimum permissions | "Request access to the narrowest permissions necessary" ([permissions, L7][cws-perms] **[CWS 2023]**) | "Add-ons must only request those permissions that are necessary" ([policies, L151][ew-policies]) | `storage` only; no `host_permissions`; test-enforced |
-| Remote code | MV3: logic must be in the package ([MV3 requirements, L7][cws-mv3]) | "must be self-contained and not load remote code for execution" ([policies, L152][ew-policies]) | None; no network requests |
-| Data | Disclose and certify ([privacy tab, L79][cws-privacy]) | "Transmitting … ancillary information … is prohibited" ([policies, L207][ew-policies]); manifest declares `none` | Nothing collected or sent |
+| Third-party names (ChatGPT, Claude, …) | "Don't pretend to be someone else, and don't represent that your product is authorized by, endorsed by, or produced by another company"; "Don't infringe on … trademark" ([impersonation & IP][cws-ip]) | Mozilla's own trademarks only: "\<Add-on name\> for Firefox" ([policies, L87][ew-policies]); third-party marks are not addressed in the pages read | Names are plain text, used once each to say where it runs, with a "not affiliated / not endorsed" line in the manifest description, listing text, info screen and release notes. No provider logos or artwork (`ASSETS.md`). |
+| Keyword spam | "We don't allow extensions with irrelevant or excessive metadata"; examples include "Lists of sites/brands/keywords without substantial added value" and "Unnatural repetition of the same keyword more than 5 times" ([program policies][cws-policies]) | — | Each site appears once, by domain, in one sentence that says where the overlay works. That list is the only place the names appear, so it carries information. Keep it that way. |
+| Single purpose / no surprises | [quality guidelines][cws-single] | "Users should be able to easily discern the functionality … based on the listing" ([policies, L51][ew-policies]) | One feature on seven sites |
+| Minimum permissions | "Request access to the narrowest permissions necessary" ([permissions][cws-perms]) | "Add-ons must only request those permissions that are necessary" ([policies, L151][ew-policies]) | `storage` only; no `host_permissions`; test-enforced |
+| Remote code | MV3: logic must be in the package ([MV3 requirements][cws-mv3]) | "must be self-contained and not load remote code for execution" ([policies, L152][ew-policies]) | None; no network requests |
+| Data | Disclose and certify ([privacy fields][cws-privacy]) | "Transmitting … ancillary information … is prohibited" ([policies, L207][ew-policies]); manifest declares `none` | Nothing collected or sent |
 
 **Name check (open question, not legal advice).** "Bumbo" is also the name of
 an existing consumer brand (baby floor seats) **(unverified; from general
@@ -372,13 +390,13 @@ before investing in the listing.
 **Chrome Web Store**
 
 - [ ] Register at the Developer Dashboard, pay the one-time fee, enable 2-Step Verification.
-- [ ] Account page: publisher name, verified contact email; answer the trader question.
+- [ ] Account page: publisher name, verified contact email; declare trader or non-trader status.
 - [ ] Trademark search for "Bumbo" (optional but advised).
 - [ ] Upload `bumbo-chromium-<version>.zip` by hand (Add new item); note the item ID.
-- [ ] Store listing: description, category Just for Fun, language English, store icon, 5 screenshots, small promo tile (required), marquee (optional), homepage and support URLs (all in `store/`).
-- [ ] Privacy tab: single purpose, `storage` and host justifications, remote code "No", no data types, certifications, privacy policy URL `https://bumbo.dev/privacy/` (confirm it loads first).
+- [ ] Store listing: description, category Just for Fun, language English, store icon, 5 screenshots, small and marquee promo tiles (optional but recommended), homepage and support URLs (all in `store/`).
+- [ ] Privacy tab: single purpose, `storage` justification (and host text if asked), remote code "No", no data types, certifications, privacy policy URL `https://bumbo.dev/privacy/`.
 - [ ] Distribution: free, all regions, visibility; submit for review.
-- [ ] Google Cloud: project, Chrome Web Store API, consent screen, Desktop OAuth client, refresh token.
+- [ ] Google Cloud: project, Chrome Web Store API, consent screen (set to In production), Web application OAuth client, refresh token from the OAuth Playground.
 - [ ] GitHub: secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`; variables `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID`, optionally `CWS_PUBLISH=true`.
 
 **AMO**
@@ -399,35 +417,40 @@ before investing in the listing.
    new images. The listing text avoids naming the full attack list, but the
    info-screen screenshot shows "four attack icons" until regenerated.
 3. **Privacy-policy URL.** The task brief named `https://bumbo.dev/privacy.html`;
-   the build actually publishes `https://bumbo.dev/privacy/`, and that is what
-   the listing text uses. Confirm the live URL loads before submitting.
-4. **Chrome facts are from a 2023 archive.** Re-check the pages marked
-   **[CWS 2023]** (live links given) when filling in the dashboard, especially
-   the name limit, fee, trader declaration and API V2 publisher ID.
+   the build actually publishes `https://bumbo.dev/privacy/` (it loaded on
+   2026-12-19), and that is what the listing text uses.
+4. **OAuth consent screen status.** Move it to "In production" before relying
+   on automatic CWS uploads, or the refresh token expires after 7 days (§1.6).
 5. The **(unverified)** items above.
 
+[cws-register]: https://developer.chrome.com/docs/webstore/register
+[cws-account]: https://developer.chrome.com/docs/webstore/set-up-account
+[cws-trader]: https://developer.chrome.com/docs/webstore/program-policies/trader-disclosure
+[cws-api]: https://developer.chrome.com/docs/webstore/using-api
+[cws-v2]: https://developer.chrome.com/blog/cws-api-v2
+[cws-ref-upload]: https://developer.chrome.com/docs/webstore/api/reference/rest/v2/media/upload
+[cws-ref-status]: https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus
+[cws-ref-state]: https://developer.chrome.com/docs/webstore/api/reference/rest/v2/UploadState
+[cws-publish]: https://developer.chrome.com/docs/webstore/publish
+[cws-listing]: https://developer.chrome.com/docs/webstore/cws-dashboard-listing
+[cws-images]: https://developer.chrome.com/docs/webstore/images
+[cws-privacy]: https://developer.chrome.com/docs/webstore/cws-dashboard-privacy
+[cws-dist]: https://developer.chrome.com/docs/webstore/cws-dashboard-distribution
+[cws-review]: https://developer.chrome.com/docs/webstore/review-process
+[cws-cats]: https://developer.chrome.com/docs/webstore/best_practices
+[cws-name]: https://developer.chrome.com/docs/extensions/reference/manifest/name
+[cws-desc]: https://developer.chrome.com/docs/extensions/reference/manifest/description
+[cws-icons]: https://developer.chrome.com/docs/extensions/reference/manifest/icons
+[cws-policies]: https://developer.chrome.com/docs/webstore/program-policies/policies
+[cws-single]: https://developer.chrome.com/docs/webstore/program-policies/quality-guidelines
+[cws-perms]: https://developer.chrome.com/docs/webstore/program-policies/permissions
+[cws-ip]: https://developer.chrome.com/docs/webstore/program-policies/impersonation-and-intellectual-property
+[cws-mv3]: https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements
+[cws-faq]: https://developer.chrome.com/docs/webstore/program-policies/user-data-faq
+[g-oauth]: https://developers.google.com/identity/protocols/oauth2
+[g-oob]: https://developers.google.com/identity/protocols/oauth2/resources/oob-migration
 [ew]: https://github.com/mozilla/extension-workshop/tree/ea3fd355f2e5efe454ea7a9b55213758864c44f4
 [as]: https://github.com/mozilla/addons-server/tree/f9154fb819fda20540b1157fbc93ea5f825fb245
-[cr]: https://github.com/GoogleChrome/developer.chrome.com/tree/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7
-[cr-readme]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/README.md
-[cws-register]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/register/index.md#L10-L28
-[cws-account]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/set-up-account/index.md#L24-L45
-[cws-api]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/using_webstore_api/index.md#L15-L123
-[cws-publish]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/publish/index.md#L10-L70
-[cws-listing]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/cws-dashboard-listing/index.md#L19-L40
-[cws-images]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/images/index.md#L25-L294
-[cws-privacy]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/cws-dashboard-privacy/index.md#L14-L90
-[cws-dist]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/cws-dashboard-distribution/index.md#L20-L30
-[cws-review]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/review-process/index.md#L34-L92
-[cws-cats]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/best_practices/index.md#L67-L119
-[cws-name]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/extensions/mv3/manifest/name/index.md#L10
-[cws-desc]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/extensions/mv3/manifest/description/index.md#L10
-[cws-icons]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/extensions/mv3/manifest/icons/index.md#L10-L13
-[cws-single]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/program-policies/quality-guidelines/index.md#L8
-[cws-perms]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/program-policies/permissions/index.md#L7
-[cws-ip]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/program-policies/impersonation-and-intellectual-property/index.md#L7-L15
-[cws-mv3]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/program-policies/mv3-requirements/index.md#L7
-[cws-faq]: https://github.com/GoogleChrome/developer.chrome.com/blob/51dd7dd5d510ed85d86f5a91cb8fde50b62351c7/site/en/docs/webstore/program-policies/user-data-faq/index.md#L161-L166
 [ew-submit]: https://github.com/mozilla/extension-workshop/blob/ea3fd355f2e5efe454ea7a9b55213758864c44f4/src/content/documentation/publish/submitting-an-add-on.md#L30-L107
 [ew-policies]: https://github.com/mozilla/extension-workshop/blob/ea3fd355f2e5efe454ea7a9b55213758864c44f4/src/content/documentation/publish/add-on-policies.md
 [ew-policies-live]: https://extensionworkshop.com/documentation/publish/add-on-policies/
