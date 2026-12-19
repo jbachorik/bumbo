@@ -225,8 +225,8 @@ Things to know:
   `storage.local` and open chat tabs switch to it at once. While a shortcut is
   set there is one `keydown` listener on the page's window, which reads only
   the key code and modifier flags; turned off, there is none.
-- **Reindeer kick (`5`).** A cartoon reindeer in a red scarf with a jingle
-  bell trots in, bucks with a hind leg ("JINGLE!"), and the robot shrinks
+- **Reindeer kick (`5`).** A cartoon reindeer in a Santa hat and a red
+  scarf with a jingle bell trots in, bucks with a hind leg ("JINGLE!"), and the robot shrinks
   away into the sky before dropping back from the top and splatting. The
   reindeer is original art (`src/engine/art.ts`) and is deliberately not a
   named character.

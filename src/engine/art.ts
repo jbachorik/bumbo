@@ -241,7 +241,7 @@ function hand(doc: Document): SVGElement[] {
 }
 
 function reindeer(doc: Document): SVGElement[] {
-  // A generic cartoon reindeer facing left, bucking: the hind leg kicks out
+  // A generic cartoon reindeer in a Santa hat, facing left, bucking: the hind leg kicks out
   // to the right, so the hoof (right edge) is the contact point. Original art;
   // it is not modelled on any named character.
   const fur = "#a8693a";
@@ -285,7 +285,18 @@ function reindeer(doc: Document): SVGElement[] {
     }),
     s(doc, "path", { d: "M8 40 C12 43 18 43 22 41", fill: "none", stroke: belly, "stroke-width": 3.5, "stroke-linecap": "round" }),
     s(doc, "circle", { cx: 7, cy: 36, r: 4.5, fill: "#3b2417", stroke: INK, "stroke-width": 2.5 }),
-    s(doc, "path", { d: "M19 32 q3 -3 6 0", fill: "none", stroke: INK, "stroke-width": 3, "stroke-linecap": "round" }),
+    s(doc, "path", { d: "M17 35 q3 -3.5 6 0", fill: "none", stroke: INK, "stroke-width": 3, "stroke-linecap": "round" }),
+    // Santa hat: red, drooping tip with a white pompom, white fur brim
+    s(doc, "path", {
+      d: "M14 24 C16 11 28 3 40 5 C46 6 50 11 50 17 C46 14 42 13 39 15 C38 19 37 22 36 24 Z",
+      fill: "#e23b3b",
+      stroke: INK,
+      "stroke-width": 4,
+      "stroke-linejoin": "round",
+    }),
+    s(doc, "path", { d: "M22 15 C26 10 31 8 36 8", fill: "none", stroke: "#ff8a8a", "stroke-width": 3, "stroke-linecap": "round" }),
+    s(doc, "rect", { x: 11, y: 21, width: 28, height: 7, rx: 3.5, transform: "rotate(-6 25 24)", fill: "#ffffff", stroke: INK, "stroke-width": 3.5 }),
+    s(doc, "circle", { cx: 50, cy: 19, r: 5.5, fill: "#ffffff", stroke: INK, "stroke-width": 3.5 }),
     // red scarf with a gold jingle bell
     s(doc, "path", { d: "M26 40 L42 36 L45 44 L29 48 Z", fill: CORAL, stroke: INK, "stroke-width": 4, "stroke-linejoin": "round" }),
     s(doc, "path", { d: "M40 42 L50 56 L43 58 L36 46 Z", fill: CORAL, stroke: INK, "stroke-width": 4, "stroke-linejoin": "round" }),
