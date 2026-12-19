@@ -14,7 +14,7 @@
 import type { Face, WeaponArt } from "./art.ts";
 import type { SequencedAttack } from "./sequencer.ts";
 
-export type AttackId = "punch" | "kick" | "slap" | "uppercut";
+export type AttackId = "punch" | "kick" | "slap" | "uppercut" | "reindeer";
 
 export interface Pose {
   /** Milliseconds from the start of the attack. */
@@ -217,6 +217,52 @@ export const ATTACKS: readonly AttackDef[] = [
       [320, "hit"],
       [1120, "scared"],
       [1510, "dizzy"],
+    ],
+  },
+  {
+    id: "reindeer",
+    label: "Reindeer",
+    name: "Reindeer kick",
+    key: "5",
+    word: "JINGLE!",
+    weapon: "reindeer",
+    impactAt: 330,
+    duration: 1700,
+    burst: { x: -4, y: -5 },
+    shake: 1,
+    contact: { at: 0, x: -10, y: 1 },
+    // Trots in, lowers its head, bucks with the hind leg and trots off.
+    weaponPoses: [
+      { at: 0, x: -36, y: 1, o: 0, ease: OUT },
+      { at: 120, x: -25, y: 1, r: 2, o: 1, ease: "ease-in-out" },
+      { at: 260, x: -27, y: 1.5, r: -12, sx: 0.94, ease: SNAP },
+      { at: 330, x: -9.5, y: 1, r: -4, sx: 1.12, sy: 0.92, ease: OUT },
+      { at: 460, x: -7.5, y: 0.6, r: 0, ease: "ease-in" },
+      { at: 760, x: -22, y: 1, r: 4, o: 1, ease: "ease-in" },
+      { at: 920, x: -36, y: 1, o: 0 },
+      { at: 1700, x: -36, y: 1, o: 0 },
+    ],
+    // Sent flying up and away, shrinking towards the sky as if heading for the
+    // North Pole, then drops back from the top and splats. Two poses share
+    // t=760 to make the jump from "far away" to "straight above" instant;
+    // both are off screen.
+    actorPoses: [
+      { at: 0, ease: "ease-out" },
+      { at: 260, x: 0.8, r: 4, sx: 0.97, sy: 1.03, ease: SNAP },
+      { at: 330, x: 1.4, r: 8, sx: 0.78, sy: 1.16, ease: "cubic-bezier(.2,.6,.5,1)" },
+      { at: 760, x: "45vw", y: "-75vh", r: 420, sx: 0.2, sy: 0.2 },
+      { at: 760, x: 1, y: "-120vh", r: -20, ease: IN },
+      { at: 1180, y: 0.4, sx: 0.92, sy: 1.12, ease: "ease-out" },
+      { at: 1250, y: 1.6, sx: 1.32, sy: 0.66, ease: "ease-out" },
+      { at: 1380, y: -2.6, sx: 0.94, sy: 1.08, ease: "ease-in" },
+      { at: 1500, y: 0.3, sx: 1.06, sy: 0.94, ease: "ease-out" },
+      { at: 1700 },
+    ],
+    faces: [
+      [0, "scared"],
+      [330, "hit"],
+      [760, "scared"],
+      [1250, "dizzy"],
     ],
   },
 ];

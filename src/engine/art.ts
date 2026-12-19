@@ -165,7 +165,7 @@ export function createCharacter(doc: Document): SVGElement {
   );
 }
 
-export type WeaponArt = "glove-red" | "glove-blue" | "foot" | "hand";
+export type WeaponArt = "glove-red" | "glove-blue" | "foot" | "hand" | "reindeer";
 
 function glove(doc: Document, fill: string, shade: string): SVGElement[] {
   // Points left; the cuff is on the right.
@@ -240,6 +240,71 @@ function hand(doc: Document): SVGElement[] {
   ];
 }
 
+function reindeer(doc: Document): SVGElement[] {
+  // A generic cartoon reindeer in a Santa hat, facing left, bucking: the hind leg kicks out
+  // to the right, so the hoof (right edge) is the contact point. Original art;
+  // it is not modelled on any named character.
+  const fur = "#a8693a";
+  const belly = "#e9c79a";
+  const antler = "#e2b977";
+  const leg = (x: number) => [
+    s(doc, "path", { d: `M${x} 76 V102`, stroke: INK, "stroke-width": 11, "stroke-linecap": "round" }),
+    s(doc, "path", { d: `M${x} 76 V100`, stroke: fur, "stroke-width": 6, "stroke-linecap": "round" }),
+    s(doc, "rect", { x: x - 6, y: 100, width: 12, height: 8, rx: 2, fill: INK }),
+  ];
+  const antlers = "M20 27 L13 9 M15 15 L6 12 M14 12 L13 4 M27 27 L32 8 M31 14 L40 10 M32 9 L36 2";
+  return [
+    // antlers: an ink outline under a lighter stroke
+    s(doc, "path", { d: antlers, fill: "none", stroke: INK, "stroke-width": 9, "stroke-linecap": "round", "stroke-linejoin": "round" }),
+    s(doc, "path", { d: antlers, fill: "none", stroke: antler, "stroke-width": 4.5, "stroke-linecap": "round", "stroke-linejoin": "round" }),
+    ...leg(40),
+    ...leg(52),
+    // hind leg, kicking out straight to the right
+    s(doc, "path", { d: "M74 70 L108 62", stroke: INK, "stroke-width": 14, "stroke-linecap": "round" }),
+    s(doc, "path", { d: "M74 70 L106 62.5", stroke: fur, "stroke-width": 8.5, "stroke-linecap": "round" }),
+    s(doc, "path", { d: "M106 52 L118 50 L119 72 L108 72 Z", fill: INK, stroke: INK, "stroke-width": 3, "stroke-linejoin": "round" }),
+    // body and neck
+    s(doc, "path", {
+      d: "M30 58 C30 46 44 44 60 46 C78 47 88 52 88 64 C88 76 76 80 58 80 C42 80 30 74 30 58 Z",
+      fill: fur,
+      stroke: INK,
+      "stroke-width": 5,
+      "stroke-linejoin": "round",
+    }),
+    s(doc, "path", { d: "M40 74 C50 79 66 79 78 75", fill: "none", stroke: belly, "stroke-width": 5, "stroke-linecap": "round" }),
+    s(doc, "path", { d: "M84 52 C92 46 98 50 92 58 Z", fill: "#fffaf0", stroke: INK, "stroke-width": 4, "stroke-linejoin": "round" }),
+    s(doc, "path", { d: "M32 56 L22 34 L36 32 L44 50 Z", fill: fur, stroke: INK, "stroke-width": 5, "stroke-linejoin": "round" }),
+    // head, ear, eye and nose
+    s(doc, "path", { d: "M33 28 C38 22 46 24 44 30 C42 33 37 33 33 31 Z", fill: fur, stroke: INK, "stroke-width": 4, "stroke-linejoin": "round" }),
+    s(doc, "path", {
+      d: "M34 34 C34 24 26 22 18 26 C10 29 4 34 6 40 C8 45 16 45 24 43 C30 42 34 40 34 34 Z",
+      fill: fur,
+      stroke: INK,
+      "stroke-width": 5,
+      "stroke-linejoin": "round",
+    }),
+    s(doc, "path", { d: "M8 40 C12 43 18 43 22 41", fill: "none", stroke: belly, "stroke-width": 3.5, "stroke-linecap": "round" }),
+    s(doc, "circle", { cx: 7, cy: 36, r: 4.5, fill: "#3b2417", stroke: INK, "stroke-width": 2.5 }),
+    s(doc, "path", { d: "M17 35 q3 -3.5 6 0", fill: "none", stroke: INK, "stroke-width": 3, "stroke-linecap": "round" }),
+    // Santa hat: red, drooping tip with a white pompom, white fur brim
+    s(doc, "path", {
+      d: "M14 24 C16 11 28 3 40 5 C46 6 50 11 50 17 C46 14 42 13 39 15 C38 19 37 22 36 24 Z",
+      fill: "#e23b3b",
+      stroke: INK,
+      "stroke-width": 4,
+      "stroke-linejoin": "round",
+    }),
+    s(doc, "path", { d: "M22 15 C26 10 31 8 36 8", fill: "none", stroke: "#ff8a8a", "stroke-width": 3, "stroke-linecap": "round" }),
+    s(doc, "rect", { x: 11, y: 21, width: 28, height: 7, rx: 3.5, transform: "rotate(-6 25 24)", fill: "#ffffff", stroke: INK, "stroke-width": 3.5 }),
+    s(doc, "circle", { cx: 50, cy: 19, r: 5.5, fill: "#ffffff", stroke: INK, "stroke-width": 3.5 }),
+    // red scarf with a gold jingle bell
+    s(doc, "path", { d: "M26 40 L42 36 L45 44 L29 48 Z", fill: CORAL, stroke: INK, "stroke-width": 4, "stroke-linejoin": "round" }),
+    s(doc, "path", { d: "M40 42 L50 56 L43 58 L36 46 Z", fill: CORAL, stroke: INK, "stroke-width": 4, "stroke-linejoin": "round" }),
+    s(doc, "circle", { cx: 33, cy: 51, r: 5.5, fill: "#ffd84d", stroke: INK, "stroke-width": 3 }),
+    s(doc, "path", { d: "M30 52 H36", stroke: INK, "stroke-width": 2, "stroke-linecap": "round" }),
+  ];
+}
+
 export function createWeapon(doc: Document, art: WeaponArt): SVGElement {
   const parts =
     art === "glove-red"
@@ -248,7 +313,9 @@ export function createWeapon(doc: Document, art: WeaponArt): SVGElement {
         ? glove(doc, "#3b82f6", "#1d4ed8")
         : art === "foot"
           ? foot(doc)
-          : hand(doc);
+          : art === "reindeer"
+            ? reindeer(doc)
+            : hand(doc);
   const inner = s(doc, "g", art === "glove-blue" ? { transform: "rotate(90 60 60)" } : undefined, ...parts);
   return s(doc, "svg", { class: "weapon-art", viewBox: "0 0 120 120", "aria-hidden": "true", focusable: "false" }, inner);
 }
