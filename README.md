@@ -317,33 +317,35 @@ manifest that adds `browser_specific_settings` (`scripts/manifest.ts`):
 
 `npm run build` also writes `dist/site`: a landing page, the privacy policy
 at `privacy/` and the playable demo at `demo/`. GitHub Pages serves it at
-**https://jbachorik.github.io/bumbo/** (`SITE_URL` in `scripts/manifest.ts`),
-published from the `gh_pages` branch (Settings → Pages → *Deploy from a
-branch*, `gh_pages`, `/ (root)`, no custom domain). All links are relative.
+**https://bumbo.dev/** (`SITE_URL` in `scripts/manifest.ts`), published from
+the `gh_pages` branch (Settings → Pages → *Deploy from a branch*, `gh_pages`,
+`/ (root)`, custom domain `bumbo.dev`, *Enforce HTTPS*). GitHub redirects
+https://jbachorik.github.io/bumbo/ there. All links are relative.
 
 The workflow `.github/workflows/pages.yml` runs on every push to `main`: it
 builds the site and commits `dist/site` to `gh_pages` as a normal commit (no
 force push). The build writes `.nojekyll`, so the files are served as they
-are, and **no `CNAME` file**. When publishing from a branch, GitHub stores the
-custom domain in that file
+are, and `CNAME` with the custom domain. When publishing from a branch, GitHub
+stores the custom domain in that file
 ([GitHub docs](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/troubleshooting-custom-domains-and-github-pages)),
-and a custom domain would make github.io redirect to it, which would loop
-with the redirect below.
+and the workflow replaces the branch's contents, so without it every push
+would drop the domain.
 
 The workflow leaves `.github/` on `gh_pages` alone: the token a workflow gets
 has no `workflows` permission
 ([available permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)),
 so GitHub refuses a push from it that changes or deletes workflow files.
 
-**bumbo.dev** (`HOMEPAGE_URL`) is a redirect to the site, set up at the
-domain registrar. It is the homepage in the manifest and the AMO listing. The
-privacy-policy link and the pages' canonical URLs point at github.io directly,
-so they do not depend on the redirect keeping paths. `.dev` is on the
-browsers' HSTS preload list as a whole top-level domain
+**bumbo.dev** is also the homepage in the manifest and the AMO listing
+(`HOMEPAGE_URL`). Its DNS at the registrar points at GitHub Pages: `A` records
+for `@` and a `CNAME` from `www` to `jbachorik.github.io`
+([GitHub docs](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)).
+A registrar URL redirect does not work unless it is served over HTTPS with a
+valid certificate: `.dev` is on the browsers' HSTS preload list as a whole
+top-level domain
 ([Chromium's list](https://github.com/chromium/chromium/blob/main/net/http/transport_security_state_static.json):
 `{ "name": "dev", … "mode": "force-https", "include_subdomains": true }`), so
-browsers only ever request `https://bumbo.dev`: the redirect must be served
-over HTTPS with a valid certificate.
+browsers only ever request `https://bumbo.dev`.
 
 The privacy policy URL goes into each store's dashboard by hand: the Chrome
 Web Store's *Privacy* tab and AMO's *Privacy Policy* field (AMO takes the
@@ -434,11 +436,11 @@ Run on 2026-12-18 with Node 22.23, Playwright 1.63, headless Chromium.
 | --- | --- |
 | `npm run typecheck` (strict TypeScript) | Pass |
 | `npm run build` (extension, demo and website) | Pass |
-| Unit tests (25): homepage `https://bumbo.dev/` in the manifest and AMO listing, site and privacy policy on github.io, Firefox ID; shortcut matching is exact on modifiers, labels per platform, the recorder waits through modifiers and refuses combinations without Ctrl/Alt/Cmd, malformed stored values fall back to the default; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest asks only for `storage`, site patterns are narrow, attack data is coherent | 25 pass |
+| Unit tests (25): homepage `https://bumbo.dev/` in the manifest and AMO listing, site and privacy policy on bumbo.dev, Firefox ID; shortcut matching is exact on modifiers, labels per platform, the recorder waits through modifiers and refuses combinations without Ctrl/Alt/Cmd, malformed stored values fall back to the default; the Chrome Web Store upload script against a local stand-in server; Firefox manifest differs from Chromium's only by the Gecko block; sequencer policy with a fake clock, combo counter, manifest asks only for `storage`, site patterns are narrow, attack data is coherent | 25 pass |
 | `npm run lint:firefox` (Mozilla `addons-linter` 10.18 on `dist/firefox`) | 0 errors, 0 warnings, 0 notices |
 | Browser tests on the demo (15): idle state; radial geometry (80 px ring, 44 px icons, no overlap, hover label); the menu is hidden on the same frame an attack starts; each attack plays on a transparent click-through layer, goes through scared, hit, dizzy, sorry, then removes itself; the page can be clicked and typed into mid-animation; uppercut leaves the top of the screen and the kick leaves the side; 40 rapid hits (12 reopen-and-click, 28 key presses); keyboard menu navigation and `Esc`; `Ctrl+'` then a digit, then nothing (random attack after ~750 ms), then another key (cancel), `Esc`, and `Cmd+'` (ignored); outside click folds the menu and still reaches the page; 25 cycles with no leftover DOM, animations or listeners; reduced motion; three phone viewports with 44 px tap targets, no overflow and typing mid-animation; no extra requests | 15 pass |
 | Browser tests on the loaded extension (12): info page in the extension records a new shortcut (`Esc` cancels, a key without Ctrl/Alt/Cmd is refused), turns it off and resets it, and an open chat tab follows each change at once while a newly opened tab reads the stored value; seven mocked hostnames (menu opens, attack plays, key `2` chains a kick without reaching the page, page typable mid-animation, layer removes itself); survives `<body>` replacement; absent on five non-configured hosts including look-alikes; no requests of its own, and the content bundle's only extension API use is reading and watching the setting; disclaimer present | 12 pass |
-| Browser tests on the website (5): no `CNAME` file and `.nojekyll` present; every page and relative link resolves with only same-origin requests, both at the site root and under a `/bumbo/` project path; canonical URLs and the disclaimer, site list and privacy statements are present; the demo plays from the site on a 320 px phone with no horizontal overflow | 5 pass |
+| Browser tests on the website (5): `CNAME` (bumbo.dev) and `.nojekyll` present; every page and relative link resolves with only same-origin requests, both at the site root and under a `/bumbo/` project path; canonical URLs and the disclaimer, site list and privacy statements are present; the demo plays from the site on a 320 px phone with no horizontal overflow | 5 pass |
 | Visual inspection of rendered frames at 1280x800, 375x667 and 667x375 | Done; burst placement was adjusted as a result |
 
 Known limitations:

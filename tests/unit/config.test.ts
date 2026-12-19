@@ -68,11 +68,11 @@ test("Firefox manifest adds only the Gecko block and declares no data collection
   assert.deepEqual(bss.gecko.data_collection_permissions, { required: ["none"] });
 });
 
-test("project links: homepage bumbo.dev, site and privacy policy on github.io, Firefox ID", async () => {
+test("project links: homepage, site and privacy policy on bumbo.dev, Firefox ID", async () => {
   const { HOMEPAGE_URL, PRIVACY_URL, SITE_URL, FIREFOX_ADDON_ID } = await import("../../scripts/manifest.ts");
   assert.equal(HOMEPAGE_URL, "https://bumbo.dev/");
-  assert.equal(SITE_URL, "https://jbachorik.github.io/bumbo/");
-  assert.equal(PRIVACY_URL, "https://jbachorik.github.io/bumbo/privacy/", "direct link, not via the redirect");
+  assert.equal(SITE_URL, "https://bumbo.dev/");
+  assert.equal(PRIVACY_URL, "https://bumbo.dev/privacy/");
   assert.equal((buildManifest("1.2.3") as Record<string, unknown>).homepage_url, HOMEPAGE_URL);
   // MDN: an email-shaped ID of at most 80 characters.
   assert.equal(FIREFOX_ADDON_ID, "bumbo@bumbo.dev");

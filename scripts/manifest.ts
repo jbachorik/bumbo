@@ -2,15 +2,13 @@ import { allMatchPatterns } from "../src/extension/sites.ts";
 
 /**
  * Where the website (dist/site) is served: GitHub Pages, published from the
- * gh_pages branch. Canonical URLs and the privacy-policy link use it directly.
+ * gh_pages branch, on the custom domain bumbo.dev. The build derives the CNAME
+ * file from it. https://jbachorik.github.io/bumbo/ redirects here.
  */
-export const SITE_URL = "https://jbachorik.github.io/bumbo/";
+export const SITE_URL = "https://bumbo.dev/";
 export const PRIVACY_URL = `${SITE_URL}privacy/`;
-/**
- * Public short link: the bumbo.dev domain redirects to SITE_URL (set up at
- * the registrar). Used as the manifest and store homepage.
- */
-export const HOMEPAGE_URL = "https://bumbo.dev/";
+/** The manifest and store homepage. */
+export const HOMEPAGE_URL = SITE_URL;
 
 /**
  * Builds the Chromium MV3 manifest from the site configuration.

@@ -56,8 +56,9 @@ await cp(join(root, "src/site/site.css"), join(site, "site.css"));
 await cp(join(root, "assets/icons"), join(site, "icons"), { recursive: true });
 await cp(demo, join(site, "demo"), { recursive: true });
 // Pages publishes the gh_pages branch; .nojekyll serves the files as they are.
-// No CNAME file: the site stays on github.io, and bumbo.dev redirects to it.
-// (A CNAME would make github.io redirect to bumbo.dev, which would loop.)
+// CNAME holds the custom domain. The publish workflow replaces the branch's
+// contents, so without it here every push would drop the domain.
+await writeFile(join(site, "CNAME"), new URL(SITE_URL).hostname + "\n");
 await writeFile(join(site, ".nojekyll"), "");
 
 console.log("built dist/extension, dist/firefox, dist/demo and dist/site");

@@ -76,21 +76,21 @@ for (const where of ["root", "project subpath"] as const) {
   });
 }
 
-test("gh_pages files: no CNAME (no custom domain, bumbo.dev redirects to github.io), .nojekyll skips Jekyll", async () => {
-  await assert.rejects(readFile(join(site, "CNAME"), "utf8"), { code: "ENOENT" });
+test("gh_pages files: CNAME keeps the custom domain bumbo.dev, .nojekyll skips Jekyll", async () => {
+  assert.equal(await readFile(join(site, "CNAME"), "utf8"), "bumbo.dev\n");
   assert.equal(await readFile(join(site, ".nojekyll"), "utf8"), "");
 });
 
-test("landing page: disclaimer, sites, privacy summary; canonical URLs on github.io", async () => {
+test("landing page: disclaimer, sites, privacy summary; canonical URLs on bumbo.dev", async () => {
   const page = await browser.newPage();
   await page.goto(root);
   assert.equal(await page.title(), "Bumbo: beat a bot");
-  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://jbachorik.github.io/bumbo/");
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://bumbo.dev/");
   assert.match(await page.locator(".disclaimer").innerText(), /not affiliated with, endorsed by, or sponsored by/);
   const sites = await page.locator(".sites").innerText();
   for (const s of SUPPORTED_SITES) assert.ok(sites.includes(s.label), s.label);
   await page.goto(root + "privacy/");
-  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://jbachorik.github.io/bumbo/privacy/");
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://bumbo.dev/privacy/");
   const text = await page.locator("main").innerText();
   for (const phrase of ["storage.local", "not synced", "makes no network requests of its own", "storage, for the shortcut setting"]) {
     assert.ok(text.includes(phrase), phrase);
