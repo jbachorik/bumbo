@@ -12,6 +12,7 @@ included.
 | Boxing gloves, kicking foot, slapping hand | Drawn in code, `src/engine/art.ts` (`createWeapon`) | MIT (this repository) |
 | Impact burst | Generated in code, `src/engine/art.ts` (`createBurst`) | MIT (this repository) |
 | Launcher badge and `assets/icons/icon-{16,32,48,128}.png` | Rendered from `createBadge` by `scripts/make-icons.ts` | MIT (this repository) |
+| Store images in `store/` (screenshots, promo tiles, store icon) | Rendered from the demo page, the info screen and `src/engine/art.ts` by `scripts/store-assets.ts` | MIT (this repository) |
 | Reaction lines | Written for this project, `src/engine/reactions.ts` | MIT (this repository) |
 
 Fonts: none are bundled. The overlay uses the system font stack.
