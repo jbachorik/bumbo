@@ -14,7 +14,7 @@
 import type { Face, WeaponArt } from "./art.ts";
 import type { SequencedAttack } from "./sequencer.ts";
 
-export type AttackId = "punch" | "kick" | "slap" | "uppercut" | "reindeer";
+export type AttackId = "punch" | "kick" | "slap" | "uppercut" | "reindeer" | "mistletoe";
 
 export interface Pose {
   /** Milliseconds from the start of the attack. */
@@ -263,6 +263,52 @@ export const ATTACKS: readonly AttackDef[] = [
       [330, "hit"],
       [760, "scared"],
       [1250, "dizzy"],
+    ],
+  },
+  {
+    id: "mistletoe",
+    label: "Mistletoe",
+    name: "Mistletoe smash",
+    key: "6",
+    word: "SMOOCH!",
+    weapon: "mistletoe",
+    impactAt: 330,
+    duration: 1400,
+    burst: { x: 5, y: -8 },
+    shake: 1,
+    contact: { at: 0, y: -9.4 },
+    // Dangles in from above, swings back and slams down on the head, then
+    // follows the head down while the robot is pressed flat, and lifts away.
+    // The berries (bottom of the art) sit 4.3 em below the weapon's centre;
+    // the y values put them on top of the squashed head.
+    weaponPoses: [
+      { at: 0, x: -2, y: -30, r: -30, o: 0, ease: OUT },
+      { at: 120, x: -1, y: -20, r: -18, o: 1, ease: "ease-in-out" },
+      { at: 260, x: -2, y: -24, r: 16, sx: 0.95, ease: SNAP },
+      { at: 330, y: -5, sx: 1.15, sy: 0.85, ease: OUT },
+      { at: 450, y: -0.6, r: -4, ease: "ease-in-out" },
+      { at: 620, y: -1, r: 4, ease: "ease-in" },
+      { at: 760, y: -14, r: 10, o: 1, ease: "ease-in" },
+      { at: 900, y: -30, r: 20, o: 0 },
+      { at: 1400, y: -30, r: 20, o: 0 },
+    ],
+    // Squashed into a pancake (the y shift keeps the bottom on the ground),
+    // held flat, then springs back up like an accordion.
+    actorPoses: [
+      { at: 0, ease: "ease-out" },
+      { at: 260, y: -0.6, sx: 0.96, sy: 1.05, ease: SNAP },
+      { at: 330, y: 3, sx: 1.3, sy: 0.66, ease: OUT },
+      { at: 450, y: 5.8, sx: 1.55, sy: 0.36, ease: "ease-in-out" },
+      { at: 760, y: 5.6, sx: 1.5, sy: 0.38, ease: "ease-out" },
+      { at: 900, y: -3, sx: 0.82, sy: 1.22, ease: "ease-in-out" },
+      { at: 1040, y: 0.8, sx: 1.1, sy: 0.9, ease: "ease-in-out" },
+      { at: 1200, y: -0.4, sx: 0.97, sy: 1.04, ease: "ease-in-out" },
+      { at: 1400 },
+    ],
+    faces: [
+      [0, "scared"],
+      [330, "hit"],
+      [900, "dizzy"],
     ],
   },
 ];

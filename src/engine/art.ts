@@ -165,7 +165,7 @@ export function createCharacter(doc: Document): SVGElement {
   );
 }
 
-export type WeaponArt = "glove-red" | "glove-blue" | "foot" | "hand" | "reindeer";
+export type WeaponArt = "glove-red" | "glove-blue" | "foot" | "hand" | "reindeer" | "mistletoe";
 
 function glove(doc: Document, fill: string, shade: string): SVGElement[] {
   // Points left; the cuff is on the right.
@@ -307,6 +307,40 @@ function reindeer(doc: Document): SVGElement[] {
   ];
 }
 
+function mistletoe(doc: Document): SVGElement[] {
+  // A bunch of mistletoe hanging from a red ribbon bow; the berry cluster at
+  // the bottom is the contact point. Original art.
+  const leafGreen = "#4caf50";
+  const vein = "#2e7d32";
+  const leaf = (cx: number, cy: number, r: number) => [
+    s(doc, "ellipse", { cx, cy, rx: 7, ry: 18, transform: `rotate(${r} ${cx} ${cy})`, fill: leafGreen, stroke: INK, "stroke-width": 4 }),
+    s(doc, "path", { d: `M${cx} ${cy - 12} V${cy + 12}`, transform: `rotate(${r} ${cx} ${cy})`, stroke: vein, "stroke-width": 2.5, "stroke-linecap": "round" }),
+  ];
+  const berry = (cx: number, cy: number) => [
+    s(doc, "circle", { cx, cy, r: 6, fill: "#fffdf5", stroke: INK, "stroke-width": 3.5 }),
+    s(doc, "circle", { cx: cx - 1.8, cy: cy - 1.8, r: 1.6, fill: "#ffffff" }),
+  ];
+  return [
+    // stems
+    s(doc, "path", { d: "M60 26 C58 44 50 56 42 66 M60 26 C62 44 70 56 78 66 M60 26 V74", fill: "none", stroke: INK, "stroke-width": 7, "stroke-linecap": "round" }),
+    s(doc, "path", { d: "M60 26 C58 44 50 56 42 66 M60 26 C62 44 70 56 78 66 M60 26 V74", fill: "none", stroke: "#8bc34a", "stroke-width": 3, "stroke-linecap": "round" }),
+    ...leaf(36, 58, 52),
+    ...leaf(84, 58, -52),
+    ...leaf(42, 78, 24),
+    ...leaf(78, 78, -24),
+    ...leaf(50, 44, 70),
+    ...leaf(70, 44, -70),
+    ...berry(53, 84),
+    ...berry(67, 84),
+    ...berry(60, 94),
+    ...berry(60, 76),
+    // ribbon bow
+    s(doc, "path", { d: "M60 22 L40 10 L42 32 Z M60 22 L80 10 L78 32 Z", fill: CORAL, stroke: INK, "stroke-width": 4, "stroke-linejoin": "round" }),
+    s(doc, "path", { d: "M57 26 L50 42 L56 40 Z M63 26 L70 42 L64 40 Z", fill: CORAL, stroke: INK, "stroke-width": 3.5, "stroke-linejoin": "round" }),
+    s(doc, "circle", { cx: 60, cy: 22, r: 6, fill: CORAL, stroke: INK, "stroke-width": 4 }),
+  ];
+}
+
 export function createWeapon(doc: Document, art: WeaponArt): SVGElement {
   const parts =
     art === "glove-red"
@@ -317,7 +351,9 @@ export function createWeapon(doc: Document, art: WeaponArt): SVGElement {
           ? foot(doc)
           : art === "reindeer"
             ? reindeer(doc)
-            : hand(doc);
+            : art === "mistletoe"
+              ? mistletoe(doc)
+              : hand(doc);
   const inner = s(doc, "g", art === "glove-blue" ? { transform: "rotate(90 60 60)" } : undefined, ...parts);
   return s(doc, "svg", { class: "weapon-art", viewBox: "0 0 120 120", "aria-hidden": "true", focusable: "false" }, inner);
 }

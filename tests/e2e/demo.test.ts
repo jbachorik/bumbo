@@ -79,12 +79,12 @@ test("idle: only a small launcher, attack icons hidden, page not blocked", async
   await done();
 });
 
-test("launcher fans out five labelled, non-overlapping icons around itself and folds them back", async () => {
+test("launcher fans out six labelled, non-overlapping icons around itself and folds them back", async () => {
   const { page, done } = await open();
   const launcher = page.locator(".launcher");
   await openMenu(page);
   assert.equal(await launcher.getAttribute("aria-expanded"), "true");
-  for (const name of ["Boxing-glove punch", "Kung-fu kick", "Slap", "Uppercut", "Reindeer kick"]) {
+  for (const name of ["Boxing-glove punch", "Kung-fu kick", "Slap", "Uppercut", "Reindeer kick", "Mistletoe smash"]) {
     assert.equal(await page.getByRole("menuitem", { name, exact: true }).count(), 1, `labelled: ${name}`);
   }
   const lc = center((await launcher.boundingBox())!);
@@ -94,7 +94,7 @@ test("launcher fans out five labelled, non-overlapping icons around itself and f
     assert.ok(b.width >= 43.5 && b.height >= 43.5, `${id} is a 44px target`);
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= 1280 && b.y + b.height <= 800, `${id} on screen`);
     const c = center(b);
-    assert.ok(Math.abs(dist2(c, lc) - 92) < 2, `${id} sits on the ring: ${dist2(c, lc)}`);
+    assert.ok(Math.abs(dist2(c, lc) - 100) < 2, `${id} sits on the ring: ${dist2(c, lc)}`);
     centers.push(c);
   }
   for (let i = 0; i < centers.length; i++) {
@@ -218,7 +218,7 @@ test("attacks come from either side at random: the weapon starts on the mirrored
   await done();
 });
 
-test("uppercut leaves the top of the screen and the kick tumbles past the edge, the reindeer sends it skywards, then all return", async () => {
+test("uppercut leaves the top of the screen and the kick tumbles past the edge, the reindeer sends it skywards, the mistletoe flattens it, then all return", async () => {
   const { page, done } = await open();
   const offscreen = (which: "top" | "side") =>
     page.waitForFunction(
@@ -247,6 +247,19 @@ test("uppercut leaves the top of the screen and the kick tumbles past the edge, 
   await waitIdle(page);
   r = (await page.locator(".actor").boundingBox())!;
   assert.ok(r.x > 0 && r.x + r.width < 1280 && r.y > 0, "back on screen after the reindeer kick");
+  // The mistletoe presses the robot flat: its height drops below half of the
+  // resting height, then it springs back.
+  const rest = r.height;
+  await openMenu(page);
+  await page.locator('.item[data-attack="mistletoe"]').click();
+  await page.waitForFunction(
+    (h) => document.getElementById("bumbo-companion")!.shadowRoot!.querySelector(".actor")!.getBoundingClientRect().height < h / 2,
+    rest,
+    { polling: "raf", timeout: 4000 },
+  );
+  await waitIdle(page);
+  r = (await page.locator(".actor").boundingBox())!;
+  assert.ok(Math.abs(r.height - rest) < 2, `back to full height after the mistletoe: ${r.height} vs ${rest}`);
   await waitGone(page);
   await done();
 });
@@ -259,7 +272,7 @@ test("rapid repeated input chains hits, never piles up, and the character leaves
     await page.locator(`.item[data-attack="${ATTACK_IDS[i % ATTACK_IDS.length]}"]`).click({ delay: 0 });
     assert.ok((await attackAnimationCount(page)) <= 4, "at most one attack's animations are alive");
   }
-  // Keyboard: focus stays on the launcher, so 1-5 can be mashed.
+  // Keyboard: focus stays on the launcher, so 1-6 can be mashed.
   assert.equal(await activeLabel(page), "Bumbo: beat a cartoon bot");
   for (let i = 0; i < 28; i++) {
     await page.keyboard.press(String((i % ATTACK_IDS.length) + 1));
@@ -273,7 +286,7 @@ test("rapid repeated input chains hits, never piles up, and the character leaves
   await done();
 });
 
-test("keyboard: open with Enter, move with arrows, attack with Enter or 1-5, Escape clears everything", async () => {
+test("keyboard: open with Enter, move with arrows, attack with Enter or 1-6, Escape clears everything", async () => {
   const { page, done } = await open();
   await page.evaluate(() => {
     (window as unknown as { pageKeys: string[] }).pageKeys = [];
@@ -292,9 +305,9 @@ test("keyboard: open with Enter, move with arrows, attack with Enter or 1-5, Esc
     ["ArrowDown", "Kung-fu kick"],
     ["ArrowDown", "Slap"],
     ["ArrowUp", "Kung-fu kick"],
-    ["End", "Reindeer kick"],
+    ["End", "Mistletoe smash"],
     ["ArrowDown", "Boxing-glove punch"],
-    ["ArrowUp", "Reindeer kick"],
+    ["ArrowUp", "Mistletoe smash"],
     ["Home", "Boxing-glove punch"],
   ];
   for (const [key, expected] of moves) {
@@ -303,7 +316,7 @@ test("keyboard: open with Enter, move with arrows, attack with Enter or 1-5, Esc
   }
   await page.keyboard.press("Enter");
   await page.locator('.stage[data-attack="punch"]').waitFor();
-  for (const [key, id] of [["2", "kick"], ["3", "slap"], ["4", "uppercut"], ["5", "reindeer"]] as const) {
+  for (const [key, id] of [["2", "kick"], ["3", "slap"], ["4", "uppercut"], ["5", "reindeer"], ["6", "mistletoe"]] as const) {
     await waitIdle(page);
     await page.keyboard.press(key);
     await page.locator(`.stage[data-attack="${id}"]`).waitFor();
@@ -330,7 +343,7 @@ test("keyboard: open with Enter, move with arrows, attack with Enter or 1-5, Esc
   await done();
 });
 
-test("Ctrl+' then 1-5 attacks from the keyboard without leaving the chat box; no number means a random attack", async () => {
+test("Ctrl+' then 1-6 attacks from the keyboard without leaving the chat box; no number means a random attack", async () => {
   const { page, done } = await open();
   await page.evaluate(() => {
     (window as unknown as { pageKeys: string[] }).pageKeys = [];

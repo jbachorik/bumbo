@@ -30,8 +30,8 @@ test("site patterns are https, single-host, and never broad", () => {
   for (const id of ["chatgpt", "claude", "gemini", "grok", "deepseek", "meta-ai"]) assert.ok(ids.has(id), id);
 });
 
-test("the four required attacks and the reindeer kick exist with coherent timing and unique keys", () => {
-  assert.deepEqual(ATTACKS.map((a) => a.id).sort(), ["kick", "punch", "reindeer", "slap", "uppercut"]);
+test("the four required attacks and the two seasonal ones exist with coherent timing and unique keys", () => {
+  assert.deepEqual(ATTACKS.map((a) => a.id).sort(), ["kick", "mistletoe", "punch", "reindeer", "slap", "uppercut"]);
   assert.equal(new Set(ATTACKS.map((a) => a.key)).size, ATTACKS.length);
   for (const a of ATTACKS) {
     assert.ok(a.impactAt > 0 && a.impactAt < a.duration, a.id);

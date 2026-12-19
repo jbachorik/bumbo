@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 
-export const ATTACK_IDS = ["punch", "kick", "slap", "uppercut", "reindeer"] as const;
+export const ATTACK_IDS = ["punch", "kick", "slap", "uppercut", "reindeer", "mistletoe"] as const;
 
 /** Script-driven (Web Animations API) animations inside the companion, i.e. attack motion, not CSS loops or transitions. */
 export function attackAnimationCount(page: Page): Promise<number> {

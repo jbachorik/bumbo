@@ -26,7 +26,7 @@ there, update this file, the AMO description and the Chrome description.
 
 > When an AI chat answer makes you want to throw your laptop, throw a cartoon punch instead.
 >
-> Bumbo adds one small round button to the lower-right corner of a few AI chat websites. Click it (or press Ctrl+') and pick an attack, such as a punch, an uppercut or a kick from a reindeer in a Santa hat. Bumbo, an original cartoon robot, pops up over the page, takes the hit with a comic-book POW and a canned one-liner, and leaves by himself. The page stays visible and usable the whole time.
+> Bumbo adds one small round button to the lower-right corner of a few AI chat websites. Click it (or press Ctrl+') and pick an attack, such as a punch, an uppercut, a smash with mistletoe or a kick from a reindeer in a Santa hat. Bumbo, an original cartoon robot, pops up over the page, takes the hit with a comic-book POW and a canned one-liner, and leaves by himself. The page stays visible and usable the whole time.
 >
 > Where it runs: chatgpt.com, claude.ai, gemini.google.com, grok.com, chat.deepseek.com, meta.ai and www.meta.ai. Nowhere else.
 >
