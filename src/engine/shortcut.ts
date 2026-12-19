@@ -1,7 +1,7 @@
 /**
  * Keyboard activation. The default is Ctrl+' (Control on a Mac too); users
  * can pick another combination or turn it off on the extension's info page.
- * After the shortcut, pressing 1-4 within ARM_MS picks that attack, pressing
+ * After the shortcut, pressing 1-5 within ARM_MS picks that attack, pressing
  * nothing plays a random one, and any other key cancels and is typed as usual.
  *
  * The default was chosen to be the least likely to clash with anything:
@@ -35,7 +35,7 @@ export const STORAGE_KEY = "shortcut";
 export const STORED_OFF = "off";
 
 /**
- * How long after the shortcut a 1-4 key still picks an attack, before a
+ * How long after the shortcut a 1-5 key still picks an attack, before a
  * random one plays. Long enough to let go of the modifiers and reach a number key.
  */
 export const ARM_MS = 1200;
