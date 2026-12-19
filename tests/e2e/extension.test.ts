@@ -244,7 +244,7 @@ test("info page: change, turn off and reset the shortcut; chat tabs follow", asy
   const before = (await chat.evaluate(() => (window as any).pageKeydowns)) as number;
   await chat.keyboard.press("Control+Alt+KeyK");
   await chat.keyboard.press("Control+Quote");
-  await chat.waitForTimeout(1000);
+  await chat.waitForTimeout(1600);
   assert.deepEqual(await companionCensus(chat), IDLE);
   assert.ok(((await chat.evaluate(() => (window as any).pageKeydowns)) as number) >= before + 2, "keys pass through to the page");
 
@@ -256,7 +256,7 @@ test("info page: change, turn off and reset the shortcut; chat tabs follow", asy
   await waitAttr(launcher, "aria-keyshortcuts", "Control+'");
   await chat.bringToFront();
   await chat.keyboard.press("Control+Quote");
-  await chat.locator(".stage").waitFor({ timeout: 2000 }); // no digit: random attack
+  await chat.locator(".stage").waitFor({ timeout: 3000 }); // no digit: random attack after 1.2 s
   await waitGone(chat);
   await info.close();
   await chat.close();

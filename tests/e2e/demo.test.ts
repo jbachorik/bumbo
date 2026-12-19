@@ -314,7 +314,7 @@ test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no
   const t0 = Date.now();
   await page.locator(".stage").waitFor();
   const waited = Date.now() - t0;
-  assert.ok(waited >= 650 && waited < 1800, `random attack after about 750 ms, took ${waited} ms`);
+  assert.ok(waited >= 1100 && waited < 2500, `random attack after about 1200 ms, took ${waited} ms`);
   assert.ok(["punch", "kick", "slap", "uppercut"].includes((await page.locator(".stage").getAttribute("data-attack")) ?? ""));
   await page.keyboard.press("1");
   assert.equal(await input.inputValue(), "hi41", "after the random pick, digits are typed again");
@@ -323,7 +323,7 @@ test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no
   // Shortcut, then any other key: cancelled, typed, and no attack later.
   await page.keyboard.press("Control+Quote");
   await page.keyboard.press("x");
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1600);
   assert.equal(await input.inputValue(), "hi41x");
   assert.equal(await page.locator(".layer").count(), 0, "no random attack after a cancel");
   await page.keyboard.press("Escape");
@@ -332,12 +332,12 @@ test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no
   // Shortcut, then Escape: nothing at all.
   await page.keyboard.press("Control+Quote");
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1600);
   assert.deepEqual(await companionCensus(page), IDLE);
 
   // Cmd+' is not the shortcut.
   await page.keyboard.press("Meta+Quote");
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1600);
   assert.deepEqual(await companionCensus(page), IDLE);
   await done();
 });
