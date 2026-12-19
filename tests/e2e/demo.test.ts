@@ -79,12 +79,12 @@ test("idle: only a small launcher, attack icons hidden, page not blocked", async
   await done();
 });
 
-test("launcher fans out four labelled, non-overlapping icons around itself and folds them back", async () => {
+test("launcher fans out five labelled, non-overlapping icons around itself and folds them back", async () => {
   const { page, done } = await open();
   const launcher = page.locator(".launcher");
   await openMenu(page);
   assert.equal(await launcher.getAttribute("aria-expanded"), "true");
-  for (const name of ["Boxing-glove punch", "Kung-fu kick", "Slap", "Uppercut"]) {
+  for (const name of ["Boxing-glove punch", "Kung-fu kick", "Slap", "Uppercut", "Reindeer kick"]) {
     assert.equal(await page.getByRole("menuitem", { name, exact: true }).count(), 1, `labelled: ${name}`);
   }
   const lc = center((await launcher.boundingBox())!);
@@ -94,7 +94,7 @@ test("launcher fans out four labelled, non-overlapping icons around itself and f
     assert.ok(b.width >= 43.5 && b.height >= 43.5, `${id} is a 44px target`);
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= 1280 && b.y + b.height <= 800, `${id} on screen`);
     const c = center(b);
-    assert.ok(Math.abs(dist2(c, lc) - 80) < 2, `${id} sits on the ring: ${dist2(c, lc)}`);
+    assert.ok(Math.abs(dist2(c, lc) - 92) < 2, `${id} sits on the ring: ${dist2(c, lc)}`);
     centers.push(c);
   }
   for (let i = 0; i < centers.length; i++) {
@@ -129,7 +129,7 @@ test("each attack plays a distinct animation on a transparent, click-through lay
         transitions: root.querySelector(".menu")!.getAnimations({ subtree: true }).length,
       };
     });
-    assert.deepEqual(menu, { open: "false", items: ["hidden/0", "hidden/0", "hidden/0", "hidden/0"], transitions: 0 }, `${id}: the menu is gone the moment the attack starts`);
+    assert.deepEqual(menu, { open: "false", items: ATTACK_IDS.map(() => "hidden/0"), transitions: 0 }, `${id}: the menu is gone the moment the attack starts`);
     await page.locator(`.stage[data-attack="${id}"]`).waitFor();
     const layer = await page.evaluate(() => {
       const el = document.getElementById("bumbo-companion")!.shadowRoot!.querySelector(".layer")!;
@@ -155,7 +155,7 @@ test("each attack plays a distinct animation on a transparent, click-through lay
     assert.deepEqual([faces[0], faces[1], faces.at(-2), faces.at(-1)], ["scared", "hit", "dizzy", "sorry"], `${id}: anticipation, impact, recoil, recovery: ${faces}`);
     assert.deepEqual(await companionCensus(page), IDLE, `${id}: nothing left behind, menu folded`);
   }
-  assert.equal(signatures.size, 4, "four distinct animations");
+  assert.equal(signatures.size, ATTACK_IDS.length, "a distinct animation per attack");
   assert.deepEqual(errors, []);
   await done();
 });
@@ -218,7 +218,7 @@ test("attacks come from either side at random: the weapon starts on the mirrored
   await done();
 });
 
-test("uppercut leaves the top of the screen and the kick tumbles past the edge, then both return", async () => {
+test("uppercut leaves the top of the screen and the kick tumbles past the edge, the reindeer sends it skywards, then all return", async () => {
   const { page, done } = await open();
   const offscreen = (which: "top" | "side") =>
     page.waitForFunction(
@@ -241,6 +241,12 @@ test("uppercut leaves the top of the screen and the kick tumbles past the edge, 
   await waitIdle(page);
   r = (await page.locator(".actor").boundingBox())!;
   assert.ok(r.x > 0 && r.x + r.width < 1280 && r.y > 0, "back on screen after the kick");
+  await openMenu(page);
+  await page.locator('.item[data-attack="reindeer"]').click();
+  await offscreen("top");
+  await waitIdle(page);
+  r = (await page.locator(".actor").boundingBox())!;
+  assert.ok(r.x > 0 && r.x + r.width < 1280 && r.y > 0, "back on screen after the reindeer kick");
   await waitGone(page);
   await done();
 });
@@ -250,13 +256,13 @@ test("rapid repeated input chains hits, never piles up, and the character leaves
   // Mouse: reopen and pick, as fast as the menu allows.
   for (let i = 0; i < 12; i++) {
     await page.locator(".launcher").click({ delay: 0 });
-    await page.locator(`.item[data-attack="${ATTACK_IDS[i % 4]}"]`).click({ delay: 0 });
+    await page.locator(`.item[data-attack="${ATTACK_IDS[i % ATTACK_IDS.length]}"]`).click({ delay: 0 });
     assert.ok((await attackAnimationCount(page)) <= 4, "at most one attack's animations are alive");
   }
-  // Keyboard: focus stays on the launcher, so 1-4 can be mashed.
+  // Keyboard: focus stays on the launcher, so 1-5 can be mashed.
   assert.equal(await activeLabel(page), "Bumbo: beat a cartoon bot");
   for (let i = 0; i < 28; i++) {
-    await page.keyboard.press(String((i % 4) + 1));
+    await page.keyboard.press(String((i % ATTACK_IDS.length) + 1));
     assert.ok((await attackAnimationCount(page)) <= 4, "at most one attack's animations are alive");
   }
   assert.match((await page.locator(".combo").textContent()) ?? "", /×\d+ combo/);
@@ -267,7 +273,7 @@ test("rapid repeated input chains hits, never piles up, and the character leaves
   await done();
 });
 
-test("keyboard: open with Enter, move with arrows, attack with Enter or 1-4, Escape clears everything", async () => {
+test("keyboard: open with Enter, move with arrows, attack with Enter or 1-5, Escape clears everything", async () => {
   const { page, done } = await open();
   await page.evaluate(() => {
     (window as unknown as { pageKeys: string[] }).pageKeys = [];
@@ -286,9 +292,9 @@ test("keyboard: open with Enter, move with arrows, attack with Enter or 1-4, Esc
     ["ArrowDown", "Kung-fu kick"],
     ["ArrowDown", "Slap"],
     ["ArrowUp", "Kung-fu kick"],
-    ["End", "Uppercut"],
+    ["End", "Reindeer kick"],
     ["ArrowDown", "Boxing-glove punch"],
-    ["ArrowUp", "Uppercut"],
+    ["ArrowUp", "Reindeer kick"],
     ["Home", "Boxing-glove punch"],
   ];
   for (const [key, expected] of moves) {
@@ -297,7 +303,7 @@ test("keyboard: open with Enter, move with arrows, attack with Enter or 1-4, Esc
   }
   await page.keyboard.press("Enter");
   await page.locator('.stage[data-attack="punch"]').waitFor();
-  for (const [key, id] of [["2", "kick"], ["3", "slap"], ["4", "uppercut"]] as const) {
+  for (const [key, id] of [["2", "kick"], ["3", "slap"], ["4", "uppercut"], ["5", "reindeer"]] as const) {
     await waitIdle(page);
     await page.keyboard.press(key);
     await page.locator(`.stage[data-attack="${id}"]`).waitFor();
@@ -324,7 +330,7 @@ test("keyboard: open with Enter, move with arrows, attack with Enter or 1-4, Esc
   await done();
 });
 
-test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no number means a random attack", async () => {
+test("Ctrl+' then 1-5 attacks from the keyboard without leaving the chat box; no number means a random attack", async () => {
   const { page, done } = await open();
   await page.evaluate(() => {
     (window as unknown as { pageKeys: string[] }).pageKeys = [];
@@ -361,7 +367,7 @@ test("Ctrl+' then 1-4 attacks from the keyboard without leaving the chat box; no
   await page.locator(".stage").waitFor();
   const waited = Date.now() - t0;
   assert.ok(waited >= 1100 && waited < 2500, `random attack after about 1200 ms, took ${waited} ms`);
-  assert.ok(["punch", "kick", "slap", "uppercut"].includes((await page.locator(".stage").getAttribute("data-attack")) ?? ""));
+  assert.ok((ATTACK_IDS as readonly string[]).includes((await page.locator(".stage").getAttribute("data-attack")) ?? ""));
   await page.keyboard.press("1");
   assert.equal(await input.inputValue(), "hi41", "after the random pick, digits are typed again");
   await waitGone(page);
@@ -407,7 +413,7 @@ test("repeated use, including Escape mid-attack, leaves no duplicates, animation
   });
   for (let i = 0; i < 25; i++) {
     await page.locator(".launcher").click();
-    await page.locator(`.item[data-attack="${ATTACK_IDS[i % 4]}"]`).click();
+    await page.locator(`.item[data-attack="${ATTACK_IDS[i % ATTACK_IDS.length]}"]`).click();
     if (i % 3 === 0) await page.waitForTimeout(120);
     if (i % 5 === 4) {
       await page.locator("header").click(); // fold the menu, let it finish

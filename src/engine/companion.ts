@@ -4,17 +4,17 @@
  * by the browser extension and the mobile demo.
  *
  * Behaviour:
- *  - Clicking the launcher fans the four attack icons out around it. Clicking
+ *  - Clicking the launcher fans the five attack icons out around it. Clicking
  *    it again, clicking anywhere else on the page, or Escape folds them back.
  *  - Picking an attack folds the menu at once (no transition) and shows the
  *    character over the page on a transparent, click-through layer. The page
  *    stays fully usable meanwhile. Another attack: open the menu again, or
- *    press 1-4 while focus is still on the launcher.
+ *    press 1-5 while focus is still on the launcher.
  *  - When the last attack has played out, the character lingers briefly,
  *    fades and is removed. Nothing needs closing.
  *  - Escape removes everything at once.
  *  - The keyboard shortcut (Ctrl+' by default, see shortcut.ts) does the same
- *    without moving focus out of the page: it fans the menu out, and a 1-4
+ *    without moving focus out of the page: it fans the menu out, and a 1-5
  *    key pressed within 1.2 s picks the attack instead of being
  *    typed. With no key, a random attack plays; any other key cancels.
  *
@@ -54,10 +54,12 @@ const FADE_MS = 240;
 /**
  * Where the attack icons sit around the launcher, in ATTACKS order: angles in
  * degrees in screen coordinates (0 = right, 90 = down). The launcher is in the
- * bottom-right corner, so the fan opens upwards and to the left.
+ * bottom-right corner, so the fan opens upwards and to the left. Five 44 px
+ * icons 30 degrees apart need a radius of at least 44 / (2 sin 15°) ≈ 85 px
+ * to keep clear of each other; 92 px leaves a small gap.
  */
-const ANGLES = [270, 230, 190, 150] as const;
-const RADIUS_PX = 80;
+const ANGLES = [270, 240, 210, 180, 150] as const;
+const RADIUS_PX = 92;
 
 const CAPTION = "No AIs were harmed. Bumbo is a cartoon stunt double; its lines are canned jokes, not real AI output.";
 
@@ -331,7 +333,7 @@ export function mountCompanion(doc: Document, opts: CompanionOptions = {}): Comp
     shortcut = next;
     if (next) {
       launcher.setAttribute("aria-keyshortcuts", shortcutAria(next));
-      launcher.title = `Bumbo (${shortcutLabel(next, mac)}, then 1-4)`;
+      launcher.title = `Bumbo (${shortcutLabel(next, mac)}, then 1-5)`;
       keyHint.textContent = shortcutLabel(next, mac);
       keyHint.hidden = false;
     } else {
